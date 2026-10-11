@@ -149,3 +149,80 @@ class TestSpamRoutingAndDeriveAction:
         trail_entry = r.trail[0]
         assert "model_suggested_action" in trail_entry
 
+
+# ---------------------------------------------------------------------------
+# Task 1.4: Table-driven tests for _hybrid
+# ---------------------------------------------------------------------------
+
+class TestHybridTableDriven:
+    def _make_ext(self, **kwargs):
+        from leadpilot.schemas import Extraction
+        base = {
+            "language": "en",
+            "intent": "purchase",
+            "urgency": "immediate",
+            "budget_signal": "high",
+            "property_type": "home",
+            "monthly_bill_pkr": 50000,
+            "system_size_kw": 10.0,
+            "city": "Lahore",
+            "red_flags": [],
+            "summary": "Sample summary sentence one. Sample sentence two.",
+            "suggested_action": "call_now",
+            "confidence": "high",
+        }
+        base.update(kwargs)
+        return Extraction(**base)
+
+    def test_rules_none_model_grounded_number_adopted(self):
+        from leadpilot.ai.chain import _hybrid
+        # Model has bill 50000, rules has None -> hybrid adopts model value (50000), no disagreement
+        m = self._make_ext(monthly_bill_pkr=50000)
+        r = self._make_ext(monthly_bill_pkr=None)
+        res, disagree = _hybrid(m, r)
+        assert res.monthly_bill_pkr == 50000
+        assert not disagree
+
+    def test_rules_none_model_ungrounded_number_nulled(self):
+        from leadpilot.ai.chain import _hybrid
+        from leadpilot.ai.validators import apply_grounding
+        # Text does not contain 50000; apply_grounding nulls it first
+        text = "Hello, I want solar in Lahore"
+        m = self._make_ext(monthly_bill_pkr=50000)
+        grounded_m, review = apply_grounding(m, text)
+        assert grounded_m.monthly_bill_pkr is None
+        r = self._make_ext(monthly_bill_pkr=None)
+        res, disagree = _hybrid(grounded_m, r)
+        assert res.monthly_bill_pkr is None
+        assert not disagree
+
+    def test_rules_only_meaningful_adopted(self):
+        from leadpilot.ai.chain import _hybrid
+        # Model has None, rules has 30000 -> hybrid takes rules value
+        m = self._make_ext(monthly_bill_pkr=None)
+        r = self._make_ext(monthly_bill_pkr=30000)
+        res, disagree = _hybrid(m, r)
+        assert res.monthly_bill_pkr == 30000
+        assert not disagree
+
+    def test_equal_values_keep_value_no_disagree(self):
+        from leadpilot.ai.chain import _hybrid
+        # Both have 40000 (within tolerance) and "Lahore" vs "lahore"
+        m = self._make_ext(monthly_bill_pkr=40000, city="Lahore", property_type="home")
+        r = self._make_ext(monthly_bill_pkr=40000, city="lahore", property_type="home")
+        res, disagree = _hybrid(m, r)
+        assert res.monthly_bill_pkr == 40000
+        assert res.city.lower() == "lahore"
+        assert not disagree
+
+    def test_differing_values_rules_wins_and_disagree_true(self):
+        from leadpilot.ai.chain import _hybrid
+        # Model says 80000, rules says 20000 (>10% diff) -> rules wins, disagree=True
+        m = self._make_ext(monthly_bill_pkr=80000, city="Karachi")
+        r = self._make_ext(monthly_bill_pkr=20000, city="Lahore")
+        res, disagree = _hybrid(m, r)
+        assert res.monthly_bill_pkr == 20000
+        assert res.city == "Lahore"
+        assert disagree is True
+
+

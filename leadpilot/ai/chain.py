@@ -83,10 +83,26 @@ def _hybrid(model_ext: Extraction, rules_ext: Extraction) -> tuple[Extraction, b
     upd = {}
     for f in ("monthly_bill_pkr", "system_size_kw", "city", "property_type"):
         mv, rv = getattr(model_ext, f), getattr(rules_ext, f)
-        if rv not in (None, "", "unknown"):
-            if mv not in (None, "", "unknown") and mv != rv:
-                disagree = True
+        meaningful_rv = rv not in (None, "", "unknown")
+        meaningful_mv = mv not in (None, "", "unknown")
+
+        if meaningful_rv and meaningful_mv:
+            if f in ("monthly_bill_pkr", "system_size_kw"):
+                # Numeric tolerance check (10%)
+                is_close = abs(float(mv) - float(rv)) <= 0.10 * max(float(rv), 1e-9)
+                if not is_close:
+                    disagree = True
+            elif f == "city":
+                if str(mv).strip().lower() != str(rv).strip().lower():
+                    disagree = True
+            else:
+                if mv != rv:
+                    disagree = True
+
+        if meaningful_rv:
             upd[f] = rv
+        elif meaningful_mv:
+            upd[f] = mv
         else:
             upd[f] = rv
     return model_ext.model_copy(update=upd), disagree
