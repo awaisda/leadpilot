@@ -106,6 +106,11 @@ class Worker:
         safe_feats = {k: (None if v != v else v) for k, v in feats.items()}  # NaN -> null for JSON
         if sc.caps:
             safe_feats["caps"] = sc.caps
+        action = res.extraction.suggested_action
+        if sc.label == "cold" and action in ("call_now", "call_today"):
+            action = "nurture"
+        ext_dump = res.extraction.model_dump()
+        ext_dump["suggested_action"] = action
         with write_session(self.engine) as s:
             done = s.execute(sa.update(Lead).where(Lead.id == job["lead_id"], Lead.analysis_state == "pending").values(
                 score=sc.score, label=sc.label, needs_review=bool(res.needs_review or review2 or sc.needs_review),
@@ -113,8 +118,8 @@ class Worker:
             if done.rowcount == 0:  # another attempt already finished: discard this result
                 s.execute(sa.text("UPDATE jobs SET state='done', locked_until=NULL WHERE id=:i"), {"i": job["id"]})
                 return
-            s.add(LeadAnalysis(lead_id=job["lead_id"], source=res.source, extraction=res.extraction.model_dump(),
-                               summary=res.extraction.summary, suggested_action=res.extraction.suggested_action,
+            s.add(LeadAnalysis(lead_id=job["lead_id"], source=res.source, extraction=ext_dump,
+                               summary=res.extraction.summary, suggested_action=action,
                                model=res.model, prompt_version=PROMPT_VERSION, schema_version=SCHEMA_VERSION,
                                trail=res.trail, latency_ms=res.latency_ms, error=last_error))
             s.add(LeadScore(lead_id=job["lead_id"], score=sc.score, label=sc.label, p_hot=sc.p_hot, factors=sc.factors,

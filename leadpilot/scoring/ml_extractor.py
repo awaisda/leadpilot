@@ -343,9 +343,9 @@ class MLExtractor:
                 if "abusive" not in red_flags:
                     red_flags.append("abusive")
 
-        # Map intent: if rules detected spam, override ML
+        # Map intent: if rules detected spam, keep spam
         if "spam" in (rules_ext.intent or ""):
-            intent = "other"
+            intent = "spam"
 
         # Derive suggested_action from ML intent + urgency
         if "injection_attempt" in red_flags:

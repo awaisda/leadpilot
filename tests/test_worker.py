@@ -165,3 +165,19 @@ def test_the_cap_is_what_stops_it_a_genuine_best_case_lead_is_hot(settings, engi
     w.process_one_job()
     with read_session(engine) as s:
         assert s.get(Lead, res.lead_id).label == "hot"
+
+
+def test_cold_lead_with_call_action_downgraded_to_nurture(settings, engine, model_server):
+    # Model server responds with call_today / call_now, but lead has low score (cold)
+    model_server.mode = "ok"
+    w = make_worker(settings, engine, model_server)
+    # Form with very low bill and bad features so score is cold
+    res = submit(engine, phone="+923009998877", message="chota sa ghar hai, bill 2000 aata hai, call karain",
+                 bill_band="under_10k", city="Gawadar", property_type="home")
+    w.process_one_job()
+    with read_session(engine) as s:
+        lead = s.get(Lead, res.lead_id)
+        assert lead.label == "cold"
+        an = s.scalar(sa.select(LeadAnalysis).where(LeadAnalysis.lead_id == lead.id))
+        assert an.suggested_action == "nurture"
+

@@ -51,3 +51,11 @@ The original pre-hardening decisions document remains untouched at `docs/DECISIO
   - Enforced that if `model` is empty, `answer_question()` returns ("No AI model is configured...", False) regardless of URL.
   - Enforced that if `url` is not localhost, `answer_question()` refuses outbound requests and returns ("AI endpoint must be localhost", False) without raising a 500.
   - Do NOT add an Anthropic path to chat.
+
+### 10. Spam Routing & derive_action Guard (Task 1.3)
+- **Context:** The ML extractor previously overrode rules-detected spam intent to `intent = "other"`. The ML classifier heads were trained on solar inquiry categories and cannot output a distinct `spam` label.
+- **Decision:**
+  - Preserved rules-detected `intent = "spam"` in `ml_extractor.py` without retraining the ML model, as the ML head cannot output spam.
+  - Implemented `derive_action()` as a guard layer at the end of `run_chain` (routing spam, abusive, scam_phishing, gibberish to `ignore`, and downgrading `injection_attempt` from `call_now` to `call_today`).
+  - Stored original model suggestion in `trail` as `model_suggested_action`.
+  - In worker post-scoring, downgraded cold leads with `call_now` or `call_today` to `nurture` while preserving `ignore`.

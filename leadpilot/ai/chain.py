@@ -92,6 +92,20 @@ def _hybrid(model_ext: Extraction, rules_ext: Extraction) -> tuple[Extraction, b
     return model_ext.model_copy(update=upd), disagree
 
 
+def derive_action(action: str, *, intent: str, red_flags: list[str]) -> str:
+    """Guard layer for suggested_action.
+    - intent == 'spam' or flags include abusive/scam_phishing/gibberish -> 'ignore'
+    - injection_attempt -> keep adapter's action but downgrade call_now to call_today
+    - otherwise -> keep adapter's action
+    """
+    flags = set(red_flags)
+    if intent == "spam" or any(f in flags for f in ("abusive", "scam_phishing", "gibberish")):
+        return "ignore"
+    if "injection_attempt" in flags:
+        return "call_today" if action == "call_now" else action
+    return action
+
+
 def run_chain(adapters: list[Extractor], text: str, ctx: ExtractionContext, *, hybrid: bool = False) -> ChainResult:
     t_start = time.perf_counter()
     trail: list[dict] = []
@@ -118,7 +132,8 @@ def run_chain(adapters: list[Extractor], text: str, ctx: ExtractionContext, *, h
                               "ms": int((time.perf_counter() - t0) * 1000)})
                 failed_before = True
                 break
-            trail.append({"adapter": ad.name, "result": "ok", "ms": int((time.perf_counter() - t0) * 1000)})
+            trail_entry = {"adapter": ad.name, "result": "ok", "ms": int((time.perf_counter() - t0) * 1000)}
+            trail.append(trail_entry)
             needs_review = failed_before
             if ad.name != "rules":
                 ext, grounded_flag = apply_grounding(ext, text)
@@ -131,6 +146,14 @@ def run_chain(adapters: list[Extractor], text: str, ctx: ExtractionContext, *, h
                 ext = ext.model_copy(update={"red_flags": flags})
             if flags:
                 needs_review = True
+
+            # derive_action GUARD layer
+            original_action = ext.suggested_action
+            trail_entry["model_suggested_action"] = original_action
+            guarded_action = derive_action(original_action, intent=ext.intent, red_flags=ext.red_flags)
+            if guarded_action != original_action:
+                ext = ext.model_copy(update={"suggested_action": guarded_action})
+
             return ChainResult(ext, ad.name, getattr(ad, "version", ad.name), trail, needs_review,
                                int((time.perf_counter() - t_start) * 1000))
     raise RuntimeError("chain exhausted; rules must be the last adapter")  # unreachable via build_adapters
