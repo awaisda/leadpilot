@@ -97,20 +97,30 @@ wtforms==3.2.2
 
 ## 3. Test Suite & Coverage Baseline
 
-Baseline run command:
-```powershell
-.venv\Scripts\python.exe -m pytest --cov=leadpilot --cov-report=term
-```
-
+### Before Fixes (Commit `302f53e`):
 - **Total Tests**: 163
 - **Passed**: 156
 - **Failed**: 7
-- **Skipped**: 0 (No tests were skipped)
+- **Skipped**: 0
 - **Total Statements**: 2,904
 - **Missed Statements**: 950
 - **Total Coverage**: **67%**
 
-### Full Coverage Breakdown by Module
+### After Fixes (Commit `07b5214`):
+- **Total Tests**: 163
+- **Passed**: 163
+- **Failed**: 0
+- **Skipped**: 0
+- **Total Statements**: 2,899
+- **Missed Statements**: 891
+- **Total Coverage**: **69%** (Search coverage increased from 40% to 75% once vector search test fixtures and leads completed cleanly)
+
+Full test run command:
+```powershell
+.venv\Scripts\python.exe -m pytest --cov=leadpilot --cov-report=term
+```
+
+### Full Coverage Breakdown by Module (Post-Fix)
 
 | Module | Statements | Miss | Coverage |
 |---|---|---|---|
@@ -143,43 +153,43 @@ Baseline run command:
 | `leadpilot\phone.py` | 16 | 0 | 100% |
 | `leadpilot\schemas.py` | 58 | 0 | 100% |
 | `leadpilot\scoring\__init__.py` | 0 | 0 | 100% |
-| `leadpilot\scoring\dataset_loader.py` | 88 | 28 | 68% |
+| `leadpilot\scoring\dataset_loader.py` | 87 | 28 | 68% |
 | `leadpilot\scoring\features.py` | 22 | 0 | 100% |
 | `leadpilot\scoring\generator.py` | 31 | 0 | 100% |
-| `leadpilot\scoring\ml_extractor.py` | 211 | 126 | 40% |
+| `leadpilot\scoring\ml_extractor.py` | 207 | 127 | 39% |
 | `leadpilot\scoring\model.py` | 134 | 3 | 98% |
-| `leadpilot\search.py` | 171 | 103 | 40% |
+| `leadpilot\search.py` | 171 | 43 | 75% |
 | `leadpilot\security.py` | 29 | 0 | 100% |
 | `leadpilot\web\__init__.py` | 0 | 0 | 100% |
 | `leadpilot\web\routes.py` | 507 | 177 | 65% |
-| **TOTAL** | **2,904** | **950** | **67%** |
+| **TOTAL** | **2,899** | **891** | **69%** |
 
 ---
 
-## 4. Failing Tests (Baseline Defect Report)
+## 4. Defect Remediation & Static Analysis (Step A Fixes)
 
-All 7 failures occur in `tests/test_search.py`:
-1. `tests/test_search.py::test_cross_user_isolation`
-2. `tests/test_search.py::test_null_owner_admin_only`
-3. `tests/test_search.py::test_delete_removes_embedding`
-4. `tests/test_search.py::test_edit_reembeds`
-5. `tests/test_search.py::test_starvation_protection`
-6. `tests/test_search.py::test_chat_context_isolation`
-7. `tests/test_search.py::test_leads_page_sql_defense_in_depth`
+### A. Failing Tests Fix (Commit `b4d6460`)
+- **Initial Defect**: 7 tests in `tests/test_search.py` failed with `sqlite3.IntegrityError: NOT NULL constraint failed: leads.phone_e164`.
+- **Resolution**:
+  - Updated `_make_lead()` in `tests/test_search.py` to populate all `NOT NULL` fields:
+    - `phone_e164`: unique counter-based numbers (`+923001000000`...) respecting the partial unique index `uq_leads_open_phone`.
+    - `consent_at`: timezone-aware UTC datetime via `utcnow()`.
+  - Added an autouse fixture `_patch_embed_fn` in `tests/test_search.py` to ensure mock embeddings are active across lifecycle stages (preventing missing embedder state during delete/re-index tests).
+- **Result**: All 163 tests now pass (0 failures).
 
-### Root Cause Analysis
-- **Error**: `sqlalchemy.exc.IntegrityError: (sqlite3.IntegrityError) NOT NULL constraint failed: leads.phone_e164`
-- **Location**: Helper function `_make_lead()` in `tests/test_search.py` lines 70–82:
-  ```python
-  def _make_lead(engine, name, message, owner_id=None):
-      with write_session(engine) as s:
-          lead = Lead(name=name, message=message, owner_id=owner_id)
-          s.add(lead)
-          s.commit()
-          ...
-  ```
-- **Explanation**: The SQLAlchemy model `Lead` defines `phone_e164: Mapped[str] = mapped_column(sa.String(20))` as non-nullable. `_make_lead()` omits `phone_e164` and `consent_at`, which causes immediate constraint failure on commit.
-- **Rule Action**: As mandated by Phase 0 rules, this baseline is recorded without applying any code fixes to `leadpilot/` or `tests/`. All repairs are scheduled for Phase 1.
+### B. Ruff Static Analysis (Commit `07b5214`)
+- **Execution**: `.venv\Scripts\python.exe -m ruff check leadpilot/ scripts/snapshot_db.py`
+- **Result**: `All checks passed!`
+- **Remediations**:
+  - `leadpilot/scoring/ml_extractor.py`: Removed unused variable assignment while preserving side effects; removed unused imports (`os`, `Literal`, `LogisticRegression`, `OneVsRestClassifier`, `LabelEncoder`, `MultiLabelBinarizer`, `injection_flags`).
+  - `leadpilot/web/routes.py`: Renamed ambiguous single-letter variable `l` (E741) to `lead_item` and `item`; organized imports.
+  - `leadpilot/scoring/dataset_loader.py`: Removed unused `csv` import.
+  - `leadpilot/app.py` & `leadpilot/cli.py`: Removed unused `backup_db` import.
+  - `leadpilot/search.py`: Upgraded `Callable` to `collections.abc` (UP035) and `timezone.utc` to `UTC` (UP017).
+  - `scripts/snapshot_db.py`: Modernized UTC import (UP017) and sorted imports (I001).
+- **Commit Reference Log**:
+  - `b4d6460`: `test(p0): fix _make_lead helper for NOT NULL columns`
+  - `07b5214`: `style(p0): fix behaviour-neutral ruff findings`
 
 ---
 
