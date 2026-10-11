@@ -38,3 +38,16 @@ The original pre-hardening decisions document remains untouched at `docs/DECISIO
 ### 8. `/chat` AI Provider Support Audit
 - **Context:** Verification of whether the `/chat` Ask AI endpoint supports Anthropic (`ANTHROPIC_*`) configuration.
 - **Decision / Audit Result:** Today, `/chat` in `web/routes.py` has **NO** Anthropic path. It routes exclusively through `answer_question()`, which only handles `dialect == "ollama"` and `dialect in ("openai", "openai_compatible")` via `CUSTOM_HTTP_*`. The Anthropic adapter is only wired for lead extraction chains, not for `/chat`.
+
+---
+
+## Phase 1 Decisions
+
+### 9. Chat Local-Only Guard and Model Configuration Enforcement (Task 1.5 Addendum)
+- **Context:** `answer_question()` previously lacked a localhost guard and allowed outbound HTTP requests to arbitrary hosts if a URL was provided. Furthermore, an empty model only triggered an unconfigured warning if the URL matched default Ollama URLs.
+- **Decision:**
+  - Chat is local-only by design; external/cloud LLMs for chat are deliberately unsupported because lead text contains customer PII.
+  - Extracted shared helper `is_localhost(url)` into `leadpilot/security.py` and reused across `CustomHttpExtractor` and `answer_question()`.
+  - Enforced that if `model` is empty, `answer_question()` returns ("No AI model is configured...", False) regardless of URL.
+  - Enforced that if `url` is not localhost, `answer_question()` refuses outbound requests and returns ("AI endpoint must be localhost", False) without raising a 500.
+  - Do NOT add an Anthropic path to chat.

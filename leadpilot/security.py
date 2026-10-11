@@ -4,8 +4,19 @@ from __future__ import annotations
 import hashlib
 import hmac
 import time
+from urllib.parse import urlparse
 
 WINDOW_S = 300
+LOCALHOST_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def is_localhost(url: str) -> bool:
+    """Return True iff url's hostname resolves to localhost/loopback."""
+    try:
+        host = urlparse(url).hostname or ""
+        return host.lower() in LOCALHOST_HOSTS
+    except Exception:
+        return False
 
 
 def sign(secret: str, timestamp: int | str, event_id: str, raw_body: bytes) -> str:

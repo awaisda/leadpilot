@@ -33,6 +33,7 @@ from ..leads.service import RateLimited, create_lead
 from ..leads.state import InvalidTransition, NotPermitted, allowed_next, transition
 from ..phone import InvalidPhone
 from ..schemas import LeadIn
+from ..security import is_localhost
 
 PKT = ZoneInfo("Asia/Karachi")
 PER_PAGE = 25
@@ -141,10 +142,11 @@ def answer_question(settings, engine, user, question: str) -> tuple[str, bool]:
     """
     url = (settings.custom_http_url or "").strip()
     model = (settings.custom_http_model or "").strip()
-    _DEFAULT_URLS = {"", "http://127.0.0.1:11434/api/chat", "http://localhost:11434/api/chat"}
-    if not model and url in _DEFAULT_URLS:
+    if not model:
         return ("No AI model is configured. Ask your admin to set CUSTOM_HTTP_URL and "
                 "CUSTOM_HTTP_MODEL in the server .env file.", False)
+    if not is_localhost(url):
+        return ("AI endpoint must be localhost", False)
 
     from ..search import search_similar_leads
     query_uid = None if user.role == "admin" else user.id

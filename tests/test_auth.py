@@ -21,7 +21,6 @@ from leadpilot.db import User, write_session
 
 from .conftest import add_user, login, make_lead
 
-
 # ---------------------------------------------------------------------------
 # fixtures
 # ---------------------------------------------------------------------------
@@ -127,6 +126,7 @@ class TestAdminOnly:
 
     def test_user_cannot_delete_any_lead(self, user_client, engine):
         import sqlalchemy as sa
+
         from leadpilot.db import Lead, read_session
         c, eng = user_client
         with read_session(eng) as s:
@@ -146,6 +146,7 @@ class TestAdminOnly:
 class TestDataIsolation:
     def _create_two_users_and_leads(self, engine):
         import sqlalchemy as sa
+
         from leadpilot.db import read_session
         with write_session(engine) as s:
             u1 = User(email="u1@iso.test", name="User One",
@@ -193,6 +194,7 @@ class TestDataIsolation:
 
     def test_admin_can_view_any_lead(self, admin_client, engine):
         import sqlalchemy as sa
+
         from leadpilot.db import read_session
         with write_session(engine) as s:
             u = User(email="solo@iso.test", name="Solo",
@@ -215,6 +217,7 @@ class TestDataIsolation:
 class TestSignup:
     def test_signup_creates_user_with_role_user(self, client, engine):
         import sqlalchemy as sa
+
         from leadpilot.db import read_session
         r = client.post("/signup", data={
             "name": "New Person", "email": "newperson@x.test",
@@ -349,6 +352,7 @@ def csrf_app_ctx(client):
 class TestOwnershipDelete:
     def test_user_cannot_delete_other_users_lead(self, app, engine):
         import sqlalchemy as sa
+
         from leadpilot.db import read_session
         # Create two users
         with write_session(engine) as s:
@@ -382,6 +386,7 @@ class TestOwnershipDelete:
 class TestAdminSelfProtection:
     def test_admin_cannot_disable_themselves(self, admin_client, engine):
         import sqlalchemy as sa
+
         from leadpilot.db import read_session
         with read_session(engine) as s:
             admin_id = s.scalar(sa.select(User.id).where(User.email == "admin@x.test"))
@@ -392,6 +397,7 @@ class TestAdminSelfProtection:
 
     def test_last_admin_cannot_be_disabled(self, admin_client, engine):
         import sqlalchemy as sa
+
         from leadpilot.db import read_session
         with read_session(engine) as s:
             admin_id = s.scalar(sa.select(User.id).where(User.role == "admin").limit(1))
@@ -400,3 +406,51 @@ class TestAdminSelfProtection:
         })
         # Either 400 (self) or 400 (last admin)
         assert r.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# K. Chat endpoint security & localhost guard
+# ---------------------------------------------------------------------------
+
+class TestChatEndpointSecurity:
+    def test_empty_model_custom_url_shows_not_configured(self, engine, monkeypatch):
+        from unittest.mock import patch
+
+        from leadpilot.config import Settings
+        s = Settings(
+            app_env="test",
+            database_url=str(engine.url),
+            custom_http_url="http://127.0.0.1:9999/api/chat",
+            custom_http_model="",
+        )
+        app = create_app(s, csrf_enabled=False, engine=engine)
+        c = app.test_client()
+        add_user(engine, email="chat_u1@x.test", role="user", pw="secretpass123")
+        login(c, "chat_u1@x.test", "secretpass123")
+
+        with patch("httpx.post") as mock_post:
+            r = c.post("/chat", data={"question": "What are leads?"})
+            assert r.status_code == 200
+            assert b"No AI model is configured" in r.data
+            mock_post.assert_not_called()
+
+    def test_non_localhost_url_refused_no_outbound_call(self, engine):
+        from unittest.mock import patch
+
+        from leadpilot.config import Settings
+        s = Settings(
+            app_env="test",
+            database_url=str(engine.url),
+            custom_http_url="https://api.external-ai.com/v1/chat/completions",
+            custom_http_model="remote-model-x",
+        )
+        app = create_app(s, csrf_enabled=False, engine=engine)
+        c = app.test_client()
+        add_user(engine, email="chat_u2@x.test", role="user", pw="secretpass123")
+        login(c, "chat_u2@x.test", "secretpass123")
+
+        with patch("httpx.post") as mock_post:
+            r = c.post("/chat", data={"question": "What are leads?"})
+            assert r.status_code == 200
+            assert b"AI endpoint must be localhost" in r.data
+            mock_post.assert_not_called()

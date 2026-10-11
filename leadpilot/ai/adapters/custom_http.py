@@ -9,20 +9,20 @@ from urllib.parse import urlparse
 import httpx
 
 from ...schemas import Extraction
+from ...security import is_localhost
 from ..base import ExtractionContext, ProviderError
 from ..prompt import build_messages
 from ..validators import parse_extraction
 
 MAX_BYTES = 64 * 1024
-_LOCAL = {"127.0.0.1", "localhost", "::1"}
 
 
 class CustomHttpExtractor:
     name = "custom_http"
 
     def __init__(self, url: str, dialect: str = "ollama", model: str = "", timeout_s: float = 30.0):
-        host = urlparse(url).hostname or ""
-        if host not in _LOCAL:
+        if not is_localhost(url):
+            host = urlparse(url).hostname or ""
             raise ValueError(f"custom_http only talks to localhost (got {host!r})")
         if dialect not in ("ollama", "openai", "plain"):
             raise ValueError("dialect must be ollama, openai or plain")
