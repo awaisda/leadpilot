@@ -181,3 +181,33 @@ def test_cold_lead_with_call_action_downgraded_to_nurture(settings, engine, mode
         an = s.scalar(sa.select(LeadAnalysis).where(LeadAnalysis.lead_id == lead.id))
         assert an.suggested_action == "nurture"
 
+
+def test_e2e_phishing_message_triage_with_ml_extractor(settings, engine):
+    from pathlib import Path
+
+    import pytest
+
+    from leadpilot.ai.adapters.ml_extractor_adapter import MLExtractorAdapter
+
+    ml_path = Path(settings.ml_extractor_path)
+    if not ml_path.exists():
+        pytest.skip("ML extractor artifact not found")
+
+    adapters = [MLExtractorAdapter(str(ml_path)), RulesExtractor()]
+    w = Worker(settings, engine, adapters=adapters, scorer=SyntheticScorer(settings.scorer_path))
+
+    phishing_text = "Claim your free crypto prize now! Bitcoin giveaway https://phishing-scam.test click here"
+    res = submit(engine, phone="+923008887766", message=phishing_text)
+    assert w.process_one_job() is True
+
+    with read_session(engine) as s:
+        lead = s.get(Lead, res.lead_id)
+        an = s.scalar(sa.select(LeadAnalysis).where(LeadAnalysis.lead_id == lead.id))
+
+        assert an.source == "ml_extractor"
+        assert "scam_phishing" in an.extraction.get("red_flags", [])
+        assert an.suggested_action == "ignore"
+        assert lead.label == "cold"
+        assert lead.needs_review is True
+
+
