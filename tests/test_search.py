@@ -16,7 +16,9 @@ import sqlalchemy as sa
 from unittest.mock import patch
 from werkzeug.security import generate_password_hash
 
-from leadpilot.db import Lead, User, read_session, write_session
+from itertools import count
+
+from leadpilot.db import Lead, User, read_session, utcnow, write_session
 from leadpilot.search import (
     _fake_embed,
     index_lead,
@@ -55,6 +57,12 @@ def _require_vec(engine):
 FAKE_EMBEDDER_PATCH = patch("leadpilot.search._embed_fn", side_effect=_fake_embed)
 
 
+@pytest.fixture(autouse=True)
+def _patch_embed_fn():
+    with patch("leadpilot.search._embed_fn", side_effect=_fake_embed):
+        yield
+
+
 def _make_user(engine, email, role="user"):
     with write_session(engine) as s:
         u = User(
@@ -67,11 +75,17 @@ def _make_user(engine, email, role="user"):
         return u.id
 
 
+_phone_counter = count(1000000)
+
+
 def _make_lead(engine, name, message, owner_id, *, city=None):
+    phone_num = f"+92300{next(_phone_counter)}"
     with write_session(engine) as s:
         lead = Lead(
             name=name,
+            phone_e164=phone_num,
             message=message,
+            consent_at=utcnow(),
             owner_id=owner_id,
             status="new",
             city=city or "",
