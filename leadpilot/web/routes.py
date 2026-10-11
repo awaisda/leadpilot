@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from ..ai.chat import answer_question
 from ..db import (
     Activity,
     AppSetting,
@@ -33,7 +34,6 @@ from ..leads.service import RateLimited, create_lead
 from ..leads.state import InvalidTransition, NotPermitted, allowed_next, transition
 from ..phone import InvalidPhone
 from ..schemas import LeadIn
-from ..security import is_localhost
 
 PKT = ZoneInfo("Asia/Karachi")
 PER_PAGE = 25
@@ -128,68 +128,6 @@ def _check_lead_access(lead: Lead) -> None:
         return
     if lead.owner_id != current_user.id:
         abort(403)
-
-
-# ---------------------------------------------------------------------------
-# chat / ask-the-model
-# ---------------------------------------------------------------------------
-
-def answer_question(settings, engine, user, question: str) -> tuple[str, bool]:
-    """
-    Ask the configured model a free-form question.
-    Returns (answer_text, model_available).
-    Uses custom_http when configured; otherwise returns (error_message, False).
-    """
-    url = (settings.custom_http_url or "").strip()
-    model = (settings.custom_http_model or "").strip()
-    if not model:
-        return ("No AI model is configured. Ask your admin to set CUSTOM_HTTP_URL and "
-                "CUSTOM_HTTP_MODEL in the server .env file.", False)
-    if not is_localhost(url):
-        return ("AI endpoint must be localhost", False)
-
-    from ..search import search_similar_leads
-    query_uid = None if user.role == "admin" else user.id
-    leads = search_similar_leads(engine, question, query_uid, limit=3)
-    
-    context = ""
-    sources = []
-    if leads:
-        context = "Relevant leads for context:\n"
-        for lead_item in leads:
-            context += f"- Lead {lead_item['public_id']} ({lead_item['name']}): {lead_item['message']}\n"
-            sources.append(lead_item['public_id'])
-        context += "\n"
-
-    prompt = context + f"User Question: {question}\nAnswer the question using the context above if relevant."
-
-    import httpx
-    dialect = settings.custom_http_dialect or "ollama"
-    timeout = settings.model_timeout_s
-
-    try:
-        if dialect == "ollama":
-            payload = {"model": model, "messages": [{"role": "user", "content": prompt}], "stream": False}
-            r = httpx.post(url, json=payload, timeout=timeout)
-            r.raise_for_status()
-            data = r.json()
-            text = data.get("message", {}).get("content") or data.get("response", "")
-        elif dialect in ("openai", "openai_compatible"):
-            payload = {"model": model, "messages": [{"role": "user", "content": prompt}]}
-            headers = {"Authorization": f"Bearer {settings.custom_http_key}"} if settings.custom_http_key else {}
-            r = httpx.post(url, json=payload, headers=headers, timeout=timeout)
-            r.raise_for_status()
-            text = r.json()["choices"][0]["message"]["content"]
-        else:
-            text = f"Unsupported dialect: {dialect}"
-            
-        if sources:
-            text += f"\n\nSources: {', '.join(sources)}"
-        return (text, True)
-    except httpx.TimeoutException:
-        return "The model did not respond in time. Please try again.", False
-    except Exception as e:
-        return f"Model error: {type(e).__name__}. Check server configuration.", False
 
 
 # ---------------------------------------------------------------------------

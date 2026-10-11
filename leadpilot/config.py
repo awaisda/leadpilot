@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from dotenv import load_dotenv
 
@@ -28,6 +28,7 @@ class Settings:
     custom_http_url: str = "http://127.0.0.1:11434/api/chat"
     custom_http_dialect: str = "ollama"
     custom_http_model: str = ""
+    custom_http_key: str = field(default="", repr=False)
     custom_extractor: str = ""
     hybrid: bool = False
     anthropic_model: str = "claude-haiku-4-5-20251001"
@@ -79,6 +80,7 @@ class Settings:
             custom_http_url=os.getenv("CUSTOM_HTTP_URL", cls.custom_http_url),
             custom_http_dialect=os.getenv("CUSTOM_HTTP_DIALECT", "ollama"),
             custom_http_model=os.getenv("CUSTOM_HTTP_MODEL", ""),
+            custom_http_key=os.getenv("CUSTOM_HTTP_KEY", ""),
             custom_extractor=os.getenv("CUSTOM_EXTRACTOR", ""),
             hybrid=_b("HYBRID"),
             anthropic_model=os.getenv("ANTHROPIC_MODEL", cls.anthropic_model),

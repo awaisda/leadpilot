@@ -3,18 +3,14 @@ Enforces: localhost only, no redirects, total deadline, 64 KB response cap, JSON
 from __future__ import annotations
 
 import json
-import time
 from urllib.parse import urlparse
-
-import httpx
 
 from ...schemas import Extraction
 from ...security import is_localhost
 from ..base import ExtractionContext, ProviderError
+from ..http_client import post_local_http
 from ..prompt import build_messages
 from ..validators import parse_extraction
-
-MAX_BYTES = 64 * 1024
 
 
 class CustomHttpExtractor:
@@ -29,7 +25,6 @@ class CustomHttpExtractor:
         self.url, self.dialect, self.model, self.timeout_s = url, dialect, model, timeout_s
         self.version = f"{dialect}:{model or 'default'}"
         self.answered_ok = False
-        self._client = httpx.Client(follow_redirects=False)
         self._schema = Extraction.model_json_schema()
 
     def _body(self, text: str, ctx: ExtractionContext) -> dict:
@@ -43,28 +38,8 @@ class CustomHttpExtractor:
                                         "json_schema": {"name": "extraction", "schema": self._schema, "strict": True}}}
         return {"text": text, "city": ctx.city, "bill_band": ctx.bill_band, "property_type": ctx.property_type}
 
-    def _read(self, resp: httpx.Response, deadline: float) -> bytes:
-        buf = bytearray()
-        for chunk in resp.iter_bytes():
-            buf += chunk
-            if len(buf) > MAX_BYTES:
-                raise ProviderError("too_large", f">{MAX_BYTES} bytes")
-            if time.monotonic() > deadline:
-                raise ProviderError("timeout", "deadline exceeded while reading")
-        return bytes(buf)
-
     def extract(self, text: str, ctx: ExtractionContext) -> Extraction:
-        deadline = time.monotonic() + self.timeout_s
-        try:
-            with self._client.stream("POST", self.url, json=self._body(text, ctx),
-                                     timeout=httpx.Timeout(self.timeout_s)) as resp:
-                if resp.status_code >= 400:
-                    raise ProviderError("server_error", f"HTTP {resp.status_code}")
-                raw = self._read(resp, deadline)
-        except httpx.TimeoutException as e:
-            raise ProviderError("timeout", str(e)[:100]) from e
-        except httpx.HTTPError as e:
-            raise ProviderError("connection", type(e).__name__) from e
+        raw = post_local_http(self.url, self._body(text, ctx), timeout_s=self.timeout_s)
         self.answered_ok = True
         try:
             envelope = json.loads(raw)

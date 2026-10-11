@@ -421,7 +421,7 @@ class TestChatEndpointSecurity:
         add_user(engine, email="chat_u1@x.test", role="user", pw="secretpass123")
         login(c, "chat_u1@x.test", "secretpass123")
 
-        with patch("httpx.post") as mock_post:
+        with patch("leadpilot.ai.chat.post_local_http") as mock_post:
             r = c.post("/chat", data={"question": "What are leads?"})
             assert r.status_code == 200
             assert b"No AI model is configured" in r.data
@@ -441,7 +441,7 @@ class TestChatEndpointSecurity:
         add_user(engine, email="chat_u2@x.test", role="user", pw="secretpass123")
         login(c, "chat_u2@x.test", "secretpass123")
 
-        with patch("httpx.post") as mock_post:
+        with patch("leadpilot.ai.chat.post_local_http") as mock_post:
             r = c.post("/chat", data={"question": "What are leads?"})
             assert r.status_code == 200
             assert b"AI endpoint must be localhost" in r.data
