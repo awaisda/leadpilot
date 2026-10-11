@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Automation - {{ app_name }}{% endblock %}
+{% block body %}
+<h1>Automation events</h1>
+<form class="filters" method="get"><div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for v in ('pending','delivered','failed','rejected') %}<option value="{{ v }}" {% if st==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select></div><button type="submit">Filter</button></form>
+<div class="table-wrap"><table><thead><tr><th>When</th><th>Direction</th><th>Type</th><th>Status</th><th>Attempts</th><th>HTTP</th><th>Error</th><th></th></tr></thead><tbody>
+{% for e in rows %}<tr><td>{{ e.created_at|pkt }}</td><td>{{ e.direction }}</td><td>{{ e.type }}</td><td>{{ e.status }}</td><td>{{ e.attempts }}</td><td>{{ e.http_status or '-' }}</td><td>{{ e.error or '' }}</td>
+<td>{% if current_user.role == 'admin' and e.status == 'failed' and e.direction == 'out' %}<form method="post" action="{{ url_for('ui.automation_retry', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="secondary">Retry</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="8">No events yet.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

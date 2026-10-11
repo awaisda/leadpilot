@@ -1,0 +1,6 @@
+<tr id="row-{{ r.public_id }}" {% if r.analysis_state == 'pending' %}hx-get="{{ url_for('ui.lead_row', pid=r.public_id) }}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+  <td><a href="{{ url_for('ui.lead_detail', pid=r.public_id) }}">{{ r.name }}</a>{% if r.city %}<br><small>{{ r.city }}</small>{% endif %}</td>
+  <td>{% if r.analysis_state == 'pending' %}<span class="badge wait">Analysing</span>{% else %}<span class="badge {{ r.label }}">{{ r.label|capitalize }} {{ r.score }}</span>{% if r.needs_review %} <span class="badge review">Review</span>{% endif %}{% endif %}</td>
+  <td>{{ r.status|capitalize }}</td>
+  <td>{{ r.created_at|pkt }}</td>
+</tr>

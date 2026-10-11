@@ -1,0 +1,1 @@
+{"train": 6200, "val": 1300, "test": 1300, "adversarial_rows": 377, "gold_candidate_rows": 420}

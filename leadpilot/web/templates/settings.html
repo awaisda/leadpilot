@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Settings - {{ app_name }}{% endblock %}
+{% block body %}
+<h1>Settings</h1>
+{% if msg %}<p class="ok" role="status">{{ msg }}</p>{% endif %}{% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="hot_threshold">Hot score from</label><input id="hot_threshold" name="hot_threshold" type="number" min="1" max="100" value="{{ cfg.hot_threshold }}">
+  <label for="warm_threshold">Warm score from</label><input id="warm_threshold" name="warm_threshold" type="number" min="1" max="99" value="{{ cfg.warm_threshold }}">
+  <label for="sla_minutes">Escalate untouched hot leads after (minutes)</label><input id="sla_minutes" name="sla_minutes" type="number" min="1" value="{{ cfg.sla_minutes }}">
+  <label for="owner_email">Alert email (owner)</label><input id="owner_email" name="owner_email" type="email" value="{{ cfg.owner_email }}">
+  <label for="backup_email">Escalation email (backup)</label><input id="backup_email" name="backup_email" type="email" value="{{ cfg.backup_email }}">
+  <p><button type="submit">Save settings</button></p>
+</form>
+{% endblock %}

@@ -1,0 +1,25 @@
+# --- secrets / environment ---
+.env
+
+# --- SQLite database files ---
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.bak
+data/backups/
+
+# NOTE: data/*.joblib and data/dataset/ are intentionally NOT ignored here.
+# Decision deferred to Phase 7 (Docker / CI).  See docs/audit/DECISIONS.md.
+
+# --- Python artefacts ---
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+*.pyo
+
+# --- virtual envs / tools ---
+.venv/
+venv/
+tools/
+.mypy_cache/

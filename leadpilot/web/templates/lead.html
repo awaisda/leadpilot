@@ -1,0 +1,44 @@
+{% extends "base.html" %}{% block title %}{{ lead.name }} - {{ app_name }}{% endblock %}
+{% block body %}
+{% set ext = an.extraction if an else {} %}
+<p><a href="{{ url_for('ui.leads') }}">Back to leads</a></p>
+<h1>{{ lead.name }}
+  {% if lead.analysis_state == 'pending' %}<span class="badge wait">Analysing</span>{% else %}<span class="badge {{ lead.label }}">{{ lead.label|capitalize }} {{ lead.score }}</span>{% endif %}
+  {% if lead.needs_review %}<span class="badge review">Needs review</span>{% endif %}</h1>
+{% if error %}<p class="banner" role="alert">{{ error }}</p>{% endif %}
+<div class="grid">
+  <div class="card"><h2>Contact</h2><dl class="kv"><dt>Phone</dt><dd>{{ lead.phone_e164 }}</dd><dt>Email</dt><dd>{{ lead.email or '-' }}</dd><dt>City</dt><dd>{{ lead.city or ext.get('city') or '-' }}</dd><dt>Status</dt><dd>{{ lead.status|capitalize }}</dd><dt>Received</dt><dd>{{ lead.created_at|pkt }}</dd></dl></div>
+  <div class="card"><h2>Message</h2><div class="msg" lang="{{ 'ur' if ext.get('language') in ('ur','mixed') else 'en' }}" dir="auto">{{ lead.message }}</div></div>
+</div>
+{% if an %}
+<h2>What the AI found</h2>
+<div class="card">
+  <p class="sum msg" lang="en">{{ an.summary }}</p>
+  <dl class="kv">
+    <dt>Suggested action</dt><dd>{{ an.suggested_action|words }}</dd>
+    <dt>Language</dt><dd>{{ ext.get('language')|words }}</dd><dt>Intent</dt><dd>{{ ext.get('intent')|words }}</dd>
+    <dt>Urgency</dt><dd>{{ ext.get('urgency')|words }}</dd><dt>Budget signal</dt><dd>{{ ext.get('budget_signal')|words }}</dd>
+    <dt>Property</dt><dd>{{ ext.get('property_type') }}</dd><dt>Monthly bill</dt><dd>{{ '{:,}'.format(ext.get('monthly_bill_pkr')) ~ ' PKR' if ext.get('monthly_bill_pkr') else '-' }}</dd>
+    <dt>System size</dt><dd>{{ ext.get('system_size_kw') or '-' }}{{ ' kW' if ext.get('system_size_kw') else '' }}</dd>
+    <dt>Red flags</dt><dd>{{ ext.get('red_flags')|join(', ')|words or 'none' }}</dd>
+    <dt>Answered by</dt><dd>{{ an.source }} ({{ an.model }}), {{ an.latency_ms }} ms, confidence {{ ext.get('confidence') }}</dd>
+  </dl>
+  {% if sc %}<h2>Why this score</h2><ul>{% for f in sc.factors %}<li>{{ f }}</li>{% else %}<li>No single factor stands out.</li>{% endfor %}</ul>{% endif %}
+  <details><summary>Analysis trail</summary><ul>{% for t in an.trail %}<li>{{ t.adapter }}: {{ t.result }}{% if t.detail %} ({{ t.detail }}){% endif %}, {{ t.ms }} ms</li>{% endfor %}</ul></details>
+</div>
+{% endif %}
+<h2>Move this lead</h2>
+<div class="row">
+  {% for s in nxt %}<form method="post" action="{{ url_for('ui.lead_status', pid=lead.public_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="to" value="{{ s }}"><button type="submit" class="{{ 'secondary' if s == 'lost' else '' }}">Mark as {{ s }}</button></form>{% else %}<span>No further moves from {{ lead.status }}.</span>{% endfor %}
+</div>
+<h2>Notes and timeline</h2>
+<form method="post" action="{{ url_for('ui.lead_note', pid=lead.public_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="text">Add a note</label><textarea id="text" name="text" maxlength="1000" dir="auto"></textarea><p><button type="submit">Save note</button></p></form>
+<ul class="timeline">
+{% for a in acts %}<li><b>{{ a.created_at|pkt }}</b> - {{ a.type|words }} <small>({{ a.actor }})</small>
+  {% if a.type == 'note' %}<div class="msg" dir="auto">{{ a.payload.get('text') }}</div>{% elif a.type == 'status_change' %} {{ a.payload.get('from') }} to {{ a.payload.get('to') }}{% elif a.type == 'inquiry_added' %}<div class="msg" dir="auto">{{ a.payload.get('message') }}</div>{% endif %}</li>{% endfor %}
+</ul>
+{% if current_user.role == 'admin' %}
+<h2>Remove this lead</h2>
+<form method="post" action="{{ url_for('ui.lead_delete', pid=lead.public_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger" type="submit">Delete lead and all its data</button></form>
+{% endif %}
+{% endblock %}

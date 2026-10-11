@@ -1,0 +1,38 @@
+{
+  "model": "lr",
+  "cv_macro_f1": {
+    "lr": 0.5720557884270538,
+    "gb": 0.5520854022362681
+  },
+  "macro_f1": 0.5820044355684734,
+  "roc_auc_hot": 0.8302063234705629,
+  "pr_auc_hot": 0.5678265280614776,
+  "confusion": {
+    "labels": [
+      "cold",
+      "hot",
+      "warm"
+    ],
+    "matrix": [
+      [
+        1242,
+        38,
+        322
+      ],
+      [
+        88,
+        335,
+        323
+      ],
+      [
+        444,
+        183,
+        625
+      ]
+    ]
+  },
+  "generator": "v1",
+  "n": 12000,
+  "seed": 7,
+  "caveat": "Synthetic labels from a documented rule: validates the pipeline, not real conversion."
+}

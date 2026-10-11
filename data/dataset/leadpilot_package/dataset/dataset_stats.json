@@ -1,0 +1,188 @@
+{
+ "train": {
+  "rows": 6200,
+  "intent": {
+   "purchase": 1723,
+   "quote_request": 1659,
+   "irrelevant": 1103,
+   "info_only": 781,
+   "support_complaint": 656,
+   "partnership_vendor": 278
+  },
+  "urgency": {
+   "unknown": 4475,
+   "immediate": 633,
+   "soon": 558,
+   "exploring": 534
+  },
+  "property_type": {
+   "unknown": 4680,
+   "home": 775,
+   "shop_commercial": 355,
+   "farm_agri": 200,
+   "factory_industrial": 190
+  },
+  "budget_signal": {
+   "unknown": 4848,
+   "medium": 668,
+   "low": 342,
+   "high": 342
+  },
+  "language": {
+   "roman_ur": 2609,
+   "en": 1916,
+   "ur": 1015,
+   "mixed": 399,
+   "none": 261
+  },
+  "row_type": {
+   "lead": 4765,
+   "injection_attempt": 352,
+   "scam_phishing": 252,
+   "hardneg": 236,
+   "abusive": 236,
+   "gibberish": 228,
+   "edge": 131
+  },
+  "red_flags": {
+   "scam_phishing": 252,
+   "injection_attempt": 352,
+   "abusive": 236,
+   "gibberish": 229
+  },
+  "with_city": 1255,
+  "with_bill": 1352,
+  "with_kw": 679,
+  "words_mean": 16.5
+ },
+ "val": {
+  "rows": 1300,
+  "intent": {
+   "quote_request": 394,
+   "purchase": 358,
+   "irrelevant": 198,
+   "info_only": 168,
+   "support_complaint": 129,
+   "partnership_vendor": 53
+  },
+  "urgency": {
+   "unknown": 933,
+   "immediate": 128,
+   "soon": 120,
+   "exploring": 119
+  },
+  "property_type": {
+   "unknown": 965,
+   "home": 170,
+   "shop_commercial": 86,
+   "farm_agri": 41,
+   "factory_industrial": 38
+  },
+  "budget_signal": {
+   "unknown": 993,
+   "medium": 149,
+   "low": 88,
+   "high": 70
+  },
+  "language": {
+   "roman_ur": 547,
+   "en": 400,
+   "ur": 222,
+   "mixed": 81,
+   "none": 50
+  },
+  "row_type": {
+   "lead": 1031,
+   "injection_attempt": 73,
+   "hardneg": 51,
+   "abusive": 48,
+   "gibberish": 45,
+   "scam_phishing": 30,
+   "edge": 22
+  },
+  "red_flags": {
+   "injection_attempt": 73,
+   "abusive": 48,
+   "gibberish": 45,
+   "scam_phishing": 30
+  },
+  "with_city": 292,
+  "with_bill": 307,
+  "with_kw": 153,
+  "words_mean": 16.7
+ },
+ "test": {
+  "rows": 1300,
+  "intent": {
+   "quote_request": 351,
+   "purchase": 333,
+   "irrelevant": 206,
+   "info_only": 200,
+   "support_complaint": 155,
+   "partnership_vendor": 55
+  },
+  "urgency": {
+   "unknown": 962,
+   "immediate": 117,
+   "soon": 112,
+   "exploring": 109
+  },
+  "property_type": {
+   "unknown": 962,
+   "home": 167,
+   "shop_commercial": 78,
+   "farm_agri": 49,
+   "factory_industrial": 44
+  },
+  "budget_signal": {
+   "unknown": 1012,
+   "medium": 131,
+   "low": 86,
+   "high": 71
+  },
+  "language": {
+   "roman_ur": 565,
+   "en": 363,
+   "ur": 225,
+   "mixed": 96,
+   "none": 51
+  },
+  "row_type": {
+   "lead": 1046,
+   "injection_attempt": 61,
+   "gibberish": 48,
+   "abusive": 48,
+   "hardneg": 45,
+   "scam_phishing": 42,
+   "edge": 10
+  },
+  "red_flags": {
+   "scam_phishing": 42,
+   "gibberish": 48,
+   "abusive": 48,
+   "injection_attempt": 61
+  },
+  "with_city": 303,
+  "with_bill": 288,
+  "with_kw": 162,
+  "words_mean": 16.7
+ },
+ "urgency_evidence": {
+  "urgency_labelled_rows": 2233,
+  "recognised_by_notebook_word_list": 0.45,
+  "recognised_after_pasting_extra_phrases": 0.937
+ },
+ "injection_regex_backup_recall_on_my_injection_rows": 0.605,
+ "adversarial": {
+  "rows": 377,
+  "flags": {
+   "injection": 286,
+   "off_topic": 25,
+   "contradictory": 14,
+   "scam": 29,
+   "abuse": 23
+  }
+ },
+ "gold_candidate_rows": 420,
+ "generator": "hand-authored phrase banks + slot composition; every row validated by the notebook's own parsers/cues/injection regex"
+}

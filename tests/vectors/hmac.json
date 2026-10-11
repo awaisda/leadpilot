@@ -1,0 +1,7 @@
+{
+  "secret": "vector-secret",
+  "timestamp": "1760000000",
+  "event_id": "11111111-2222-4333-8444-555555555555",
+  "body": "{\"event\":\"lead.analyzed\",\"lead\":{\"public_id\":\"abc\",\"score\":83}}",
+  "expected_hex": "2d45dd0a2915ac4d93f4725f49ea324cd5021fea6de927e095d9f73f5467ebbb"
+}

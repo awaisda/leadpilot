@@ -1,0 +1,69 @@
+{% extends "base.html" %}{% block title %}Manage Users — {{ app_name }}{% endblock %}
+{% block body %}
+<p><a href="{{ url_for('ui.admin_overview') }}">← Back to admin</a></p>
+<h1>Manage Users <span class="badge admin">Admin</span></h1>
+{% if msg %}<p class="ok" role="status">{{ msg }}</p>{% endif %}
+{% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
+
+<div class="card" style="max-width:600px;margin-bottom:2rem">
+  <h2 style="margin-top:0">Create new user</h2>
+  <form method="post" id="create-user-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create">
+    <label for="cu-name">Full name</label>
+    <input id="cu-name" name="name" type="text" required style="max-width:none">
+    <label for="cu-email">Email</label>
+    <input id="cu-email" name="email" type="email" required style="max-width:none">
+    <label for="cu-pw">Password <small>(min 10 chars)</small></label>
+    <input id="cu-pw" name="password" type="password" required minlength="10" style="max-width:none">
+    <label for="cu-role">Role</label>
+    <select id="cu-role" name="role" style="max-width:none">
+      <option value="user">user</option>
+      <option value="admin">admin</option>
+    </select>
+    <p><button type="submit">Create user</button></p>
+  </form>
+</div>
+
+<h2>All users</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>ID</th><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+  <tr {% if not u.active %}style="opacity:.6"{% endif %}>
+    <td>{{ u.id }}</td>
+    <td>{{ u.email }}{% if u.id == current_user.id %} <em>(you)</em>{% endif %}</td>
+    <td>{{ u.name or '—' }}</td>
+    <td><span class="badge {{ u.role }}">{{ u.role }}</span></td>
+    <td>{% if u.active %}<span class="badge warm">active</span>{% else %}<span class="badge disabled">disabled</span>{% endif %}</td>
+    <td>
+      {% if u.id != current_user.id %}
+      <form method="post" style="display:inline" id="role-form-{{ u.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="change_role">
+        <input type="hidden" name="user_id" value="{{ u.id }}">
+        <select name="new_role" style="width:auto;max-width:none;padding:.2rem .4rem;font-size:.85rem">
+          <option value="user" {% if u.role=='user' %}selected{% endif %}>user</option>
+          <option value="admin" {% if u.role=='admin' %}selected{% endif %}>admin</option>
+        </select>
+        <button type="submit" class="sm secondary">Set role</button>
+      </form>
+      &nbsp;
+      <form method="post" style="display:inline" id="toggle-form-{{ u.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="{{ 'disable' if u.active else 'enable' }}">
+        <input type="hidden" name="user_id" value="{{ u.id }}">
+        <button type="submit" class="sm {% if u.active %}danger{% else %}secondary{% endif %}">
+          {{ 'Disable' if u.active else 'Enable' }}
+        </button>
+      </form>
+      {% else %}
+      <em style="color:var(--muted);font-size:.88rem">cannot modify yourself</em>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="6">No users.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}
