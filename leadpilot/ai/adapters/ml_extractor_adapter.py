@@ -27,8 +27,13 @@ class MLExtractorAdapter(Extractor):
         self.version = self._ml.version
 
     def extract(self, text: str, ctx: ExtractionContext | None = None) -> Extraction:
+        from pydantic import ValidationError
+
         try:
             return self._ml.extract(text, ctx)
+        except ValidationError as exc:
+            log.error("MLExtractor validation error: %s", exc, exc_info=True)
+            raise ProviderError("validation_error", str(exc)[:200]) from exc
         except Exception as exc:
             log.warning("MLExtractor failed: %s", exc)
             raise ProviderError("server_error", str(exc)[:200]) from exc

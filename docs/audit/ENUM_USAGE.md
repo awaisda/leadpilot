@@ -37,7 +37,7 @@ This audit documents every enum, literal type, check constraint, and status tran
 | `PropertyExt` | `"home"`, `"shop"`, `"factory"`, `"farm"`, `"unknown"` | `Extraction.property_type`: model output classification (superset of `PropertyForm`, allows `"unknown"`) |
 | `PropertyForm` | `"home"`, `"shop"`, `"factory"`, `"farm"` | `LeadIn.property_type`: strict intake form validation |
 | `BillBand` | `"under_10k"`, `"10_20k"`, `"20_40k"`, `"40_80k"`, `"over_80k"` | `LeadIn.bill_band`: intake billing band selection |
-| `RedFlag` | `"injection_attempt"`, `"abusive"`, `"gibberish"`, `"contradictory"`, `"off_topic"` | `Extraction.red_flags`: security & quality flags from rules and ML classifier |
+| `RedFlag` | `"injection_attempt"`, `"abusive"`, `"gibberish"`, `"contradictory"`, `"off_topic"`, `"scam_phishing"` | `Extraction.red_flags`: security & quality flags from rules and ML classifier |
 | `Action` | `"call_now"`, `"call_today"`, `"send_info"`, `"nurture"`, `"ignore"` | `Extraction.suggested_action`: operational recommendations |
 | `Confidence` | `"high"`, `"medium"`, `"low"` | `Extraction.confidence`: model confidence rating |
 

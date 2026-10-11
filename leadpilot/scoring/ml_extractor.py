@@ -34,6 +34,7 @@ import json
 import logging
 import time
 from pathlib import Path
+from typing import get_args
 
 import joblib
 import numpy as np
@@ -333,8 +334,6 @@ class MLExtractor:
 
         # ML soft flag detection (threshold 0.5)
         if soft_prob >= 0.5:
-            if self._flag_soft:
-                self._flag_soft.predict([text])
             # Determine which specific soft flag fired via rules hint
             low = text.lower()
             if any(w in low for w in ("casino", "crypto", "bitcoin", "http://", "https://", "prize", "otp", "winner")):
@@ -362,6 +361,17 @@ class MLExtractor:
         else:
             action = "nurture"
 
+        # Filter red_flags against valid schema RedFlag values
+        from ..schemas import RedFlag
+        allowed_flags = set(get_args(RedFlag))
+        valid_flags = []
+        for f in set(red_flags):
+            if f in allowed_flags:
+                valid_flags.append(f)
+            else:
+                log.warning("Dropping unknown or invalid red flag: %s", f)
+        red_flags = sorted(valid_flags)
+
         # Confidence: high if no flags and not other/unknown
         if red_flags:
             confidence = "low"
@@ -385,7 +395,7 @@ class MLExtractor:
             monthly_bill_pkr=rules_ext.monthly_bill_pkr,
             system_size_kw=rules_ext.system_size_kw,
             city=rules_ext.city,
-            red_flags=sorted(set(red_flags)),  # type: ignore[arg-type]
+            red_flags=red_flags,  # type: ignore[arg-type]
             summary=summary,
             suggested_action=action,  # type: ignore[arg-type]
             confidence=confidence,  # type: ignore[arg-type]

@@ -13,7 +13,7 @@ Intent = Literal["purchase", "quote_request", "information", "support", "spam", 
 Urgency = Literal["immediate", "within_month", "exploring", "unknown"]
 Budget = Literal["high", "medium", "low", "not_stated"]
 PropertyExt = Literal["home", "shop", "factory", "farm", "unknown"]
-RedFlag = Literal["injection_attempt", "abusive", "gibberish", "contradictory", "off_topic"]
+RedFlag = Literal["injection_attempt", "abusive", "gibberish", "contradictory", "off_topic", "scam_phishing"]
 Action = Literal["call_now", "call_today", "send_info", "nurture", "ignore"]
 Confidence = Literal["high", "medium", "low"]
 
