@@ -400,3 +400,50 @@ class TestAdminSelfProtection:
         })
         # Either 400 (self) or 400 (last admin)
         assert r.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# K. Chat endpoint security & localhost guard
+# ---------------------------------------------------------------------------
+
+class TestChatEndpointSecurity:
+    def test_empty_model_custom_url_shows_not_configured(self, engine, monkeypatch):
+        from unittest.mock import patch
+        from leadpilot.config import Settings
+        s = Settings(
+            app_env="test",
+            database_url=str(engine.url),
+            custom_http_url="http://127.0.0.1:9999/api/chat",
+            custom_http_model="",
+        )
+        app = create_app(s, csrf_enabled=False, engine=engine)
+        c = app.test_client()
+        add_user(engine, email="chat_u1@x.test", role="user", pw="secretpass123")
+        login(c, "chat_u1@x.test", "secretpass123")
+
+        with patch("httpx.post") as mock_post:
+            r = c.post("/chat", data={"question": "What are leads?"})
+            assert r.status_code == 200
+            assert b"No AI model is configured" in r.data
+            mock_post.assert_not_called()
+
+    def test_non_localhost_url_refused_no_outbound_call(self, engine):
+        from unittest.mock import patch
+        from leadpilot.config import Settings
+        s = Settings(
+            app_env="test",
+            database_url=str(engine.url),
+            custom_http_url="https://api.external-ai.com/v1/chat/completions",
+            custom_http_model="remote-model-x",
+        )
+        app = create_app(s, csrf_enabled=False, engine=engine)
+        c = app.test_client()
+        add_user(engine, email="chat_u2@x.test", role="user", pw="secretpass123")
+        login(c, "chat_u2@x.test", "secretpass123")
+
+        with patch("httpx.post") as mock_post:
+            r = c.post("/chat", data={"question": "What are leads?"})
+            assert r.status_code == 200
+            assert b"AI endpoint must be localhost" in r.data
+            mock_post.assert_not_called()
+

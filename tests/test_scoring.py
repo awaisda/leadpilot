@@ -79,3 +79,100 @@ def test_pipeline_evaluation_reports_gap_to_oracle():
     rep = evaluate(n=3000)
     assert rep["plausible"] and 0 <= rep["gap_to_oracle"] < 0.08
     assert rep["sweeps_auc_hot"]["label_noise_0"] > rep["sweeps_auc_hot"]["label_noise_20"]
+
+
+# ---------------------------------------------------------------------------
+# Task 1.2: Scorer Caps & needs_review tests
+# ---------------------------------------------------------------------------
+
+class TestScorerCaps:
+    @pytest.fixture
+    def hot_feats(self):
+        return base(
+            log_bill=math.log1p(150000),
+            urgency=3,
+            budget=3,
+            prop_home=0.0,
+            prop_factory=1.0,
+            city_tier=1,
+            completeness=1.0,
+        )
+
+    def _make_ext(self, *, intent="purchase", red_flags=None):
+        from leadpilot.schemas import Extraction
+        return Extraction(
+            language="en",
+            intent=intent,
+            urgency="immediate",
+            budget_signal="high",
+            property_type="factory",
+            monthly_bill_pkr=150000,
+            system_size_kw=20.0,
+            city="Lahore",
+            red_flags=red_flags or [],
+            summary="Factory in Lahore requiring solar setup.",
+            suggested_action="call_now",
+            confidence="high",
+        )
+
+    def test_no_flags_unchanged(self, scorer, hot_feats):
+        ext = self._make_ext(red_flags=[])
+        res = score_lead(scorer, hot_feats, {"bill": 150000, "property": "factory"}, extraction=ext, hot_t=70, warm_t=40)
+        assert res.score >= 70
+        assert res.label == "hot"
+        assert res.caps == []
+        assert res.needs_review is False
+
+    def test_injection_cap_and_review(self, scorer, hot_feats):
+        ext = self._make_ext(red_flags=["injection_attempt"])
+        res = score_lead(scorer, hot_feats, {"bill": 150000, "property": "factory"}, extraction=ext, hot_t=70, warm_t=40)
+        assert res.score == 69
+        assert res.label == "warm"
+        assert "injection_attempt" in res.caps
+        assert res.needs_review is True
+
+    @pytest.mark.parametrize("flag", ["scam_phishing", "abusive", "gibberish"])
+    def test_flag_caps_to_warm_threshold_minus_one(self, scorer, hot_feats, flag):
+        ext = self._make_ext(red_flags=[flag])
+        res = score_lead(scorer, hot_feats, {"bill": 150000, "property": "factory"}, extraction=ext, hot_t=70, warm_t=40)
+        assert res.score == 39  # warm_t (40) - 1
+        assert res.label == "cold"
+        assert flag in res.caps
+        assert res.needs_review is True
+
+    def test_intent_spam_cap(self, scorer, hot_feats):
+        ext = self._make_ext(intent="spam", red_flags=[])
+        res = score_lead(scorer, hot_feats, {"bill": 150000, "property": "factory"}, extraction=ext, hot_t=70, warm_t=40)
+        assert res.score == 39
+        assert res.label == "cold"
+        assert "spam" in res.caps
+        assert res.needs_review is False  # rules-detected spam has needs_review=False
+
+    def test_intent_support_cap(self, scorer, hot_feats):
+        ext = self._make_ext(intent="support", red_flags=[])
+        res = score_lead(scorer, hot_feats, {"bill": 150000, "property": "factory"}, extraction=ext, hot_t=70, warm_t=40)
+        assert res.score == 69
+        assert res.label == "warm"
+        assert "support" in res.caps
+        assert res.needs_review is False  # support has needs_review=False
+
+    def test_injection_plus_scam_lowest_wins_both_recorded(self, scorer, hot_feats):
+        ext = self._make_ext(red_flags=["injection_attempt", "scam_phishing"])
+        res = score_lead(scorer, hot_feats, {"bill": 150000, "property": "factory"}, extraction=ext, hot_t=70, warm_t=40)
+        assert res.score == 39  # lowest wins (39 vs 69)
+        assert res.label == "cold"
+        assert "injection_attempt" in res.caps
+        assert "scam_phishing" in res.caps
+        assert res.needs_review is True
+
+    def test_support_stays_warm_capable(self, scorer):
+        # A lead with solid features that normally scores warm (~50-60, above warm_t=40)
+        warm_feats = base(log_bill=math.log1p(80000), urgency=2, budget=2, city_tier=1, completeness=1.0)
+        ext = self._make_ext(intent="support", red_flags=[])
+        res = score_lead(scorer, warm_feats, {"bill": 80000, "property": "home"}, extraction=ext, hot_t=70, warm_t=40)
+        assert 40 <= res.score <= 69
+        assert res.label == "warm"
+        assert "support" in res.caps
+        assert res.needs_review is False
+
+

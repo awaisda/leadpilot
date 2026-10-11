@@ -6,9 +6,12 @@ import hashlib
 import importlib
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from leadpilot.schemas import Extraction
 
 import joblib
 import numpy as np
@@ -103,6 +106,8 @@ class ScoreResult:
     label: str
     p_hot: float
     factors: list[str]
+    caps: list[str] = field(default_factory=list)
+    needs_review: bool = False
 
 
 def _score(p: dict[str, float]) -> int:
@@ -132,12 +137,51 @@ def _describe(group: str, feats: dict, resolved: dict) -> str:
     return "Email provided" if feats["has_email"] else "No email"
 
 
-def score_lead(scorer: Scorer, feats: dict, resolved: dict, *, injection: bool, hot_t: int, warm_t: int) -> ScoreResult:
+def score_lead(
+    scorer: Scorer,
+    feats: dict,
+    resolved: dict,
+    *,
+    injection: bool = False,
+    hot_t: int,
+    warm_t: int,
+    extraction: Extraction | None = None,
+) -> ScoreResult:
     p = scorer.predict_proba(feats)
     score = _score(p)
-    if injection:
-        score = min(score, 69)  # injection cap: can never become hot
-        score = min(score, hot_t - 1)
+
+    caps: list[str] = []
+    cap_values: list[int] = []
+    needs_review = False
+
+    # Check injection from parameter or extraction
+    is_injection = injection or (extraction is not None and "injection_attempt" in extraction.red_flags)
+    if is_injection:
+        caps.append("injection_attempt")
+        cap_values.append(min(69, hot_t - 1))
+        needs_review = True
+
+    if extraction is not None:
+        flags = set(extraction.red_flags)
+        for f in ("scam_phishing", "abusive", "gibberish"):
+            if f in flags:
+                caps.append(f)
+                cap_values.append(warm_t - 1)
+                needs_review = True
+
+        if extraction.intent == "spam":
+            caps.append("spam")
+            cap_values.append(warm_t - 1)
+            # rules-detected spam has needs_review=False
+
+        if extraction.intent == "support":
+            caps.append("support")
+            cap_values.append(min(69, hot_t - 1))
+            # support has needs_review=False
+
+    if cap_values:
+        score = min(score, *cap_values)
+
     factors: list[tuple[float, str]] = []
     ref = getattr(scorer, "reference", None)
     if ref:
@@ -149,7 +193,7 @@ def score_lead(scorer: Scorer, feats: dict, resolved: dict, *, injection: bool, 
             if delta != 0:
                 factors.append((abs(delta), f"{_describe(g, feats, resolved)} ({delta:+d})"))
     top = [t for _, t in sorted(factors, reverse=True)[:3]]
-    return ScoreResult(score, to_label(score, hot_t, warm_t), p["hot"], top)
+    return ScoreResult(score, to_label(score, hot_t, warm_t), p["hot"], top, caps=caps, needs_review=needs_review)
 
 
 def evaluate(seed: int = 11, n: int = 8000) -> dict:

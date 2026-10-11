@@ -100,12 +100,15 @@ class Worker:
         feats, review2, resolved = build_features(form, res.extraction)
         cfg = app_settings(self.engine, self.s)
         sc = score_lead(self.scorer, feats, resolved, injection="injection_attempt" in res.extraction.red_flags,
-                        hot_t=int(cfg["hot_threshold"]), warm_t=int(cfg["warm_threshold"]))
+                        hot_t=int(cfg["hot_threshold"]), warm_t=int(cfg["warm_threshold"]),
+                        extraction=res.extraction)
         now = utcnow()
         safe_feats = {k: (None if v != v else v) for k, v in feats.items()}  # NaN -> null for JSON
+        if sc.caps:
+            safe_feats["caps"] = sc.caps
         with write_session(self.engine) as s:
             done = s.execute(sa.update(Lead).where(Lead.id == job["lead_id"], Lead.analysis_state == "pending").values(
-                score=sc.score, label=sc.label, needs_review=bool(res.needs_review or review2),
+                score=sc.score, label=sc.label, needs_review=bool(res.needs_review or review2 or sc.needs_review),
                 analyzed_at=now, analysis_state="done"))
             if done.rowcount == 0:  # another attempt already finished: discard this result
                 s.execute(sa.text("UPDATE jobs SET state='done', locked_until=NULL WHERE id=:i"), {"i": job["id"]})
@@ -138,12 +141,13 @@ class Worker:
             sc = s.scalar(sa.select(LeadScore).where(LeadScore.lead_id == lead_id))
             if lead is None or sc is None:
                 raise LookupError("lead or score missing")
+            ext = an.extraction or {} if an else {}
             body = {
                 "event": etype, "event_id": event_id,
                 "lead": {"public_id": lead.public_id, "name": lead.name, "phone": lead.phone_e164, "email": lead.email,
                          "city": lead.city, "score": sc.score, "label": sc.label, "summary": an.summary if an else "",
                          "suggested_action": an.suggested_action if an else "", "needs_review": lead.needs_review,
-                         "language": (an.extraction or {}).get("language") if an else None,
+                         "language": ext.get("language"), "intent": ext.get("intent"),
                          "factors": sc.factors, "status": lead.status},
                 "dashboard_url": f"{self.s.base_url}/leads/{lead.public_id}",
             }
