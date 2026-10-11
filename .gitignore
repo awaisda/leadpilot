@@ -17,9 +17,13 @@ __pycache__/
 .ruff_cache/
 *.pyc
 *.pyo
+.coverage
+htmlcov/
+*.egg-info/
 
 # --- virtual envs / tools ---
 .venv/
 venv/
 tools/
 .mypy_cache/
+
