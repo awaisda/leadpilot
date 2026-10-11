@@ -14,7 +14,7 @@ from flask_wtf.csrf import CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import Settings
-from .db import User, backup_db, create_all, make_engine, migrate_schema, read_session
+from .db import User, create_all, make_engine, migrate_schema, read_session
 
 csrf = CSRFProtect()
 login_manager = LoginManager()

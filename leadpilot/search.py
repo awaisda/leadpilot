@@ -19,8 +19,8 @@ import json
 import logging
 import os
 import struct
-from datetime import datetime, timezone
-from typing import Callable
+from collections.abc import Callable
+from datetime import UTC, datetime
 
 import sqlalchemy as sa
 
@@ -163,7 +163,7 @@ def active_embedder_name() -> str:
 # ---------------------------------------------------------------------------
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def is_search_enabled(engine: sa.Engine) -> bool:

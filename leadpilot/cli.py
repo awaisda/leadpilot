@@ -21,7 +21,6 @@ from werkzeug.security import generate_password_hash
 
 from .config import Settings
 
-
 # ---------------------------------------------------------------------------
 # Logging: all processes use local time, ISO-style
 # ---------------------------------------------------------------------------
@@ -48,7 +47,7 @@ def _settings() -> Settings:
 
 
 def _engine(s: Settings):
-    from .db import backup_db, create_all, make_engine, migrate_schema
+    from .db import create_all, make_engine, migrate_schema
     e = make_engine(s.database_url)
     create_all(e)
     migrate_schema(e)
@@ -382,8 +381,8 @@ def cmd_export_n8n(_a) -> int:
     return subprocess.call([n8n, "export:workflow", "--all", "--separate", "--output=n8n/workflows"], env=env)
 
 def cmd_reindex(_a) -> int:
+    from .db import Lead, read_session
     from .search import index_lead, is_search_enabled
-    from .db import read_session, Lead
     _configure_logging()
     s = _settings()
     e = _engine(s)

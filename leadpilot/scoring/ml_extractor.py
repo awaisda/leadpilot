@@ -32,21 +32,16 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import time
 from pathlib import Path
-from typing import Literal
 
 import joblib
 import numpy as np
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report, f1_score, roc_auc_score
-from sklearn.multiclass import OneVsRestClassifier
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import LabelEncoder, MultiLabelBinarizer
-from sklearn.svm import LinearSVC
-from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.calibration import CalibratedClassifierCV
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics import classification_report, f1_score, roc_auc_score
+from sklearn.pipeline import Pipeline
+from sklearn.svm import LinearSVC
 
 log = logging.getLogger("leadpilot.ml_extractor")
 
@@ -313,7 +308,7 @@ class MLExtractor:
 
     def extract(self, text: str, ctx=None):
         """Return an Extraction object using ML predictions + rules fallback."""
-        from ..ai.fallback import RulesExtractor, injection_flags
+        from ..ai.fallback import RulesExtractor
         from ..schemas import Extraction
 
         # Numeric/city parsing from deterministic rules (100 % parser accuracy)
@@ -338,7 +333,8 @@ class MLExtractor:
 
         # ML soft flag detection (threshold 0.5)
         if soft_prob >= 0.5:
-            soft_pred = str(self._flag_soft.predict([text])[0]) if self._flag_soft else "0"
+            if self._flag_soft:
+                self._flag_soft.predict([text])
             # Determine which specific soft flag fired via rules hint
             low = text.lower()
             if any(w in low for w in ("casino", "crypto", "bitcoin", "http://", "https://", "prize", "otp", "winner")):

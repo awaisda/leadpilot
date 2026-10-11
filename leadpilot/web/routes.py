@@ -8,8 +8,7 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
-from flask import (Blueprint, abort, current_app, jsonify, redirect,
-                   render_template, request, url_for)
+from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
@@ -65,7 +64,9 @@ def _role_home() -> str:
 
 def _get_default_owner_id(engine) -> int | None:
     import os
+
     import sqlalchemy as sa
+
     from leadpilot.db import User, read_session
     default_email = os.getenv("LEADPILOT_DEFAULT_OWNER_EMAIL", "").strip().lower()
     with read_session(engine) as s:
@@ -153,9 +154,9 @@ def answer_question(settings, engine, user, question: str) -> tuple[str, bool]:
     sources = []
     if leads:
         context = "Relevant leads for context:\n"
-        for l in leads:
-            context += f"- Lead {l['public_id']} ({l['name']}): {l['message']}\n"
-            sources.append(l['public_id'])
+        for lead_item in leads:
+            context += f"- Lead {lead_item['public_id']} ({lead_item['name']}): {lead_item['message']}\n"
+            sources.append(lead_item['public_id'])
         context += "\n"
 
     prompt = context + f"User Question: {question}\nAnswer the question using the context above if relevant."
@@ -383,12 +384,12 @@ def register(app, limiter, csrf):
             if q.isdigit() and len(q) <= 4:
                 like.append(Lead.phone_e164.endswith(q, autoescape=True))
             
-            from ..search import search_similar_leads, is_search_enabled
+            from ..search import is_search_enabled, search_similar_leads
             if is_search_enabled(engine):
                 query_uid = None if is_admin else current_user.id
                 sim = search_similar_leads(engine, q, query_uid, limit=20)
                 if sim:
-                    sim_ids = [l["id"] for l in sim]
+                    sim_ids = [item["id"] for item in sim]
                     like.append(Lead.id.in_(sim_ids))
                     
             conds.append(sa.or_(*like))

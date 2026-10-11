@@ -12,7 +12,6 @@ Dataset path defaults come from config but can be overridden per call.
 """
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
 import logging

@@ -5,10 +5,10 @@ Usage:
 """
 
 import argparse
-from datetime import datetime, timezone
-from pathlib import Path
 import sqlite3
 import sys
+from datetime import UTC, datetime
+from pathlib import Path
 
 
 def snapshot_database(src_path: Path, backups_dir: Path | None = None) -> tuple[Path, str]:
@@ -19,7 +19,7 @@ def snapshot_database(src_path: Path, backups_dir: Path | None = None) -> tuple[
         backups_dir = src_path.parent / "backups"
     backups_dir.mkdir(parents=True, exist_ok=True)
 
-    utc_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%SZ")
+    utc_str = datetime.now(UTC).strftime("%Y%m%d_%H%M%SZ")
     dst_path = backups_dir / f"pre-hardening-{utc_str}.db"
 
     print(f"Backing up {src_path} -> {dst_path} ...")
