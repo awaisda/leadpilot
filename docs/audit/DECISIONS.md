@@ -30,3 +30,11 @@ The original pre-hardening decisions document remains untouched at `docs/DECISIO
 ### 6. Ignore Rules & Git Cleanliness
 - **Context:** Test runs generate `.coverage`, `htmlcov/`, and possible package build artifacts.
 - **Decision:** Updated `.gitignore` to explicitly ignore `.coverage`, `htmlcov/`, and `*.egg-info/`. `data/backups/` was already present in `.gitignore`.
+
+### 7. `answer_question()` Localhost Guard Audit
+- **Context:** `CustomHttpExtractor` in `leadpilot/ai/adapters/custom_http.py` enforces a strict localhost check (`host in {"127.0.0.1", "localhost", "::1"}`). Question arose whether `answer_question()` in `leadpilot/web/routes.py` also enforces this localhost guard.
+- **Decision / Audit Result:** Today, `answer_question()` in `web/routes.py` does **NOT** enforce the localhost-only guard. It only checks if `url in _DEFAULT_URLS` when `model` is empty, and otherwise passes `url` directly to `httpx.post(url, ...)`. Any remote URL is accepted without validation.
+
+### 8. `/chat` AI Provider Support Audit
+- **Context:** Verification of whether the `/chat` Ask AI endpoint supports Anthropic (`ANTHROPIC_*`) configuration.
+- **Decision / Audit Result:** Today, `/chat` in `web/routes.py` has **NO** Anthropic path. It routes exclusively through `answer_question()`, which only handles `dialect == "ollama"` and `dialect in ("openai", "openai_compatible")` via `CUSTOM_HTTP_*`. The Anthropic adapter is only wired for lead extraction chains, not for `/chat`.
