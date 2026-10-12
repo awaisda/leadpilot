@@ -59,3 +59,35 @@ The original pre-hardening decisions document remains untouched at `docs/DECISIO
   - Implemented `derive_action()` as a guard layer at the end of `run_chain` (routing spam, abusive, scam_phishing, gibberish to `ignore`, and downgrading `injection_attempt` from `call_now` to `call_today`).
   - Stored original model suggestion in `trail` as `model_suggested_action`.
   - In worker post-scoring, downgraded cold leads with `call_now` or `call_today` to `nurture` while preserving `ignore`.
+
+### 11. RedFlag Literal Extension & Adapter Flag Filtering (Task 1.1)
+- **Context:** The ML extractor trained heads emit `scam_phishing`, but `RedFlag` schema previously lacked the literal, causing schema validation failures when the ML extractor detected phishing leads.
+- **Decision:**
+  - Added `"scam_phishing"` to `RedFlag` literal union in `leadpilot/schemas.py`.
+  - Filtered output red flags in `leadpilot/ai/adapters/ml_extractor_adapter.py` against `get_args(RedFlag)` to guard against unexpected labels.
+
+### 12. Multiple Score Caps Recording & Lowest-Cap Enforcement (Task 1.2)
+- **Context:** When multiple cap conditions triggered (e.g. injection attempt, spam intent, red flags), the scorer only recorded the first matched cap or overrode earlier caps without recording all applied limits.
+- **Decision:**
+  - Updated `score_lead()` in `leadpilot/scoring/model.py` to evaluate all cap rules and enforce the minimum ceiling among all applicable caps.
+  - Stored `caps: list[str]` on `ScoreResult` and persisted in `LeadScore.features["caps"]`.
+  - Updated web lead template to render all applied score caps gracefully from `features["caps"]`.
+
+### 13. Case-Insensitive City Matching & Hybrid Fallback Resolution (Task 1.4)
+- **Context:** Differences in casing between model output (e.g. "Lahore") and rules output ("lahore") caused false disagreement flags during `_hybrid()` merging.
+- **Decision:**
+  - Normalized city comparison to case-insensitive trimming in `_hybrid()` in `leadpilot/ai/chain.py`.
+  - Maintained 10% numeric tolerance for `monthly_bill_pkr` and `system_size_kw`.
+  - Adopted meaningful model values when rules extraction returns `None`.
+
+### 14. Shared Local Chat Client & Custom HTTP API Key Forwarding (Task 1.5)
+- **Context:** `CustomHttpExtractor` and `answer_question()` duplicated HTTP request construction and configuration handling. Additionally, custom HTTP endpoints requiring authorization bearer tokens had no explicit header forwarding.
+- **Decision:**
+  - Extracted shared HTTP client logic and environment configuration handling.
+  - Supported `CUSTOM_HTTP_API_KEY` header forwarding (`Authorization: Bearer <token>`) when configured.
+
+### 15. End-to-End Worker Phishing Triage Validation (Task 1.6)
+- **Context:** Need automated regression assurance that phishing leads triaged end-to-end through `Worker` and `MLExtractorAdapter` receive appropriate cold scoring, ignore actions, and `needs_review` flags.
+- **Decision:**
+  - Added `test_worker_triage_phishing_lead_end_to_end` in `tests/test_worker.py` validating the full pipeline from intake through extraction, scoring caps, and status updates.
+
