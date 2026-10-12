@@ -25,7 +25,7 @@
   </dl>
   {% if sc %}
   <h2>Why this score</h2>
-  {% set caps_list = (sc.features or {}).get('caps') or getattr(sc, 'caps', []) %}
+  {% set caps_list = (sc.features or {}).get('caps', []) %}
   {% if caps_list %}
   <p><b>Applied score caps:</b> {{ caps_list|join(', ')|words }}</p>
   {% endif %}
