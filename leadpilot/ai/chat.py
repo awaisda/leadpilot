@@ -8,11 +8,14 @@ Enforces:
 from __future__ import annotations
 
 import json
+import logging
 from typing import TYPE_CHECKING
 
 from ..security import is_localhost
 from .base import ProviderError
 from .http_client import post_local_http
+
+log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     import sqlalchemy as sa
@@ -41,7 +44,11 @@ def answer_question(settings: Settings, engine: sa.Engine, user: User, question:
     from ..search import search_similar_leads
 
     query_uid = None if getattr(user, "role", "") == "admin" else getattr(user, "id", None)
-    leads = search_similar_leads(engine, question, query_uid, limit=3)
+    try:
+        leads = search_similar_leads(engine, question, query_uid, limit=3)
+    except Exception as exc:
+        log.warning("chat: semantic search failed: %s", exc)
+        leads = []
 
     context = ""
     sources = []

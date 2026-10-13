@@ -91,3 +91,17 @@ The original pre-hardening decisions document remains untouched at `docs/DECISIO
 - **Decision:**
   - Added `test_worker_triage_phishing_lead_end_to_end` in `tests/test_worker.py` validating the full pipeline from intake through extraction, scoring caps, and status updates.
 
+### 16. Numeric-Only Grounding Restriction
+- **Context:** Entity grounding in `apply_grounding()` was previously extended to check city and property type, which led to dropping valid ML model predictions when phrasings or casing differed from heuristic keywords.
+- **Decision:**
+  - Restricted `apply_grounding()` in `leadpilot/ai/validators.py` strictly to numeric fields (`monthly_bill_pkr` and `system_size_kw`) within 10% tolerance, adhering strictly to the architecture specification in `docs/MODEL.md`.
+
+### 17. Embedding Serialization Hardening & Chat Resiliency
+- **Context:** When running LeadPilot with `fastembed` active, `search_similar_leads()` and `index_lead()` failed with `TypeError: Object of type float32 is not JSON serializable` because NumPy arrays produce `float32` scalar instances that standard `json.dumps()` rejects. Furthermore, semantic search lookup failures caused an unhandled 500 error on the `/chat` route.
+- **Decision:**
+  - Hardened `embed_text()` and `_try_fastembed()` in `leadpilot/search.py` to always coerce vector elements to native Python `float`s before JSON serialization.
+  - Wrapped `search_similar_leads()` in `leadpilot/ai/chat.py` in a try/except block so that semantic search failures log a warning and degrade gracefully without failing the user's chat prompt.
+  - Wrapped `answer_question()` in `leadpilot/web/routes.py` to return a friendly user-facing error message instead of an unhandled HTTP 500 internal server error.
+  - Added regression tests `test_embed_text_and_search_handles_numpy_float32` in `tests/test_search.py` and `test_chat_handles_search_failure_gracefully` in `tests/test_chat.py`.
+
+

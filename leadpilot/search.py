@@ -59,7 +59,8 @@ def _try_fastembed() -> EmbedFn | None:
         log.info("search: loading fastembed model (ONNX, no torch)…")
         _m = TextEmbedding("BAAI/bge-small-en-v1.5")
         def _fn(text: str) -> list[float]:
-            return list(next(iter(_m.embed([text]))))
+            vec = next(iter(_m.embed([text])))
+            return [float(x) for x in vec]
         return _fn
     except Exception as exc:
         log.debug("search: fastembed not available: %s", exc)
@@ -182,7 +183,10 @@ def embed_text(text: str) -> list[float]:
     """Embed text using the active backend. Raises RuntimeError if none active."""
     if _embed_fn is None:
         raise RuntimeError("No embedder is active. Set LEADPILOT_EMBEDDER.")
-    return _embed_fn(text)
+    raw = _embed_fn(text)
+    if hasattr(raw, "tolist"):
+        raw = raw.tolist()
+    return [float(x) for x in raw]
 
 
 def index_lead(engine: sa.Engine, lead_id: int) -> None:
@@ -204,7 +208,7 @@ def index_lead(engine: sa.Engine, lead_id: int) -> None:
         owner_id = lead.owner_id
 
     embedding = embed_text(doc)
-    emb_json = json.dumps(embedding)
+    emb_json = json.dumps([float(x) for x in embedding])
 
     with write_session(engine) as s:
         s.execute(sa.text("DELETE FROM lead_embeddings WHERE lead_id = :lid"), {"lid": lead_id})
@@ -248,7 +252,7 @@ def search_similar_leads(
         return []
 
     emb = embed_text(text)
-    emb_json = json.dumps(emb)
+    emb_json = json.dumps([float(x) for x in emb])
 
     # Widening-window KNN: start at limit*4, double up to a hard cap.
     # This handles the starvation case where many other-owner leads rank

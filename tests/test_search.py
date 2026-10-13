@@ -21,6 +21,7 @@ from itertools import count
 from leadpilot.db import Lead, User, read_session, utcnow, write_session
 from leadpilot.search import (
     _fake_embed,
+    embed_text,
     index_lead,
     is_search_enabled,
     remove_lead_index,
@@ -288,3 +289,25 @@ def test_leads_page_sql_defense_in_depth(engine):
         with read_session(engine) as s:
             rows = s.scalars(sa2.select(Lead2).where(*sql_cond)).all()
         assert len(rows) == 0, "SQL defense-in-depth must block cross-owner lead"
+
+
+def test_embed_text_and_search_handles_numpy_float32(engine):
+    """Regression test: fastembed/numpy float32 embeddings must serialize cleanly to JSON."""
+    import numpy as np
+
+    def numpy_embed(_text: str):
+        # Simulate fastembed yielding numpy ndarray with float32 items
+        return np.ones(384, dtype=np.float32)
+
+    with patch("leadpilot.search._embed_fn", side_effect=numpy_embed):
+        floats = embed_text("test query")
+        assert all(type(x) is float for x in floats)
+
+        # Test index_lead and search_similar_leads with numpy embedder
+        if _vec_available(engine):
+            uid = _make_user(engine, "np_test@test.com")
+            lid, _ = _make_lead(engine, "NP Lead", "rooftop solar", uid)
+            index_lead(engine, lid)
+            res = search_similar_leads(engine, "rooftop solar", uid)
+            assert len(res) == 1
+

@@ -437,7 +437,12 @@ def register(app, limiter, csrf):
         if request.method == "POST":
             question = request.form.get("question", "").strip()[:2000]
             if question:
-                answer, model_available = answer_question(settings, engine, current_user, question)
+                try:
+                    answer, model_available = answer_question(settings, engine, current_user, question)
+                except Exception as exc:
+                    current_app.logger.exception("Chat question failed: %s", exc)
+                    answer = f"Error processing question: {exc}"
+                    model_available = False
                 with write_session(engine) as s:
                     s.add(ChatMessage(user_id=current_user.id, role="user", content=question))
                     s.add(ChatMessage(user_id=current_user.id, role="assistant", content=answer))

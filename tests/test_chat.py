@@ -88,3 +88,21 @@ def test_server_500_handled_with_user_visible_message(engine, model_server, dumm
     ans, ok = answer_question(s, engine, dummy_user, "Hello?")
     assert ok is False
     assert "Model error: Server failed to respond" in ans
+
+
+def test_chat_handles_search_failure_gracefully(engine, model_server, dummy_user):
+    s = Settings(
+        app_env="test",
+        database_url=str(engine.url),
+        custom_http_url=model_server.url,
+        custom_http_dialect="ollama",
+        custom_http_model="test-model",
+        model_timeout_s=2.0,
+    )
+    with patch("leadpilot.search.search_similar_leads", side_effect=RuntimeError("search failed")):
+        with patch("leadpilot.ai.chat.post_local_http") as mock_post:
+            mock_post.return_value = b'{"message": {"content": "Answer despite search failure"}}'
+            ans, ok = answer_question(s, engine, dummy_user, "How much?")
+            assert ok is True
+            assert "Answer despite search failure" in ans
+
