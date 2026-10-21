@@ -20,8 +20,8 @@ class RateLimited(Exception):
 
 @dataclass
 class CreateResult:
-    status: str  # created | duplicate
-    public_id: str
+    status: str  # created | duplicate | received
+    public_id: str | None
     lead_id: int
 
 
@@ -50,6 +50,11 @@ def create_lead(engine, data: LeadIn, *, source: str = "api", now: datetime | No
         row = s.execute(stmt).first()
         if row is None:  # an open lead already uses this number
             existing = s.scalar(sa.select(Lead).where(Lead.phone_e164 == e164, Lead.status.in_(OPEN_STATUSES)))
+            if existing is None:
+                return CreateResult("received", None, 0)
+            if existing.owner_id != owner_id:
+                # Never append another owner's enquiry, and never reveal their public id.
+                return CreateResult("received", None, existing.id)
             s.add(Activity(lead_id=existing.id, type="inquiry_added", actor="system",
                            payload={"message": data.message[:500]}, created_at=now))
             return CreateResult("duplicate", existing.public_id, existing.id)

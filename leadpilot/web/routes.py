@@ -110,6 +110,8 @@ def _intake(data: dict, source: str, owner_id: int | None = None):
     except RateLimited:
         return {"error": "too many enquiries from this phone number; please try again later"}, 429
         
+    if res.status == "received":
+        return {"status": "received"}, 200
     out = {"status": res.status, "lead_id": res.public_id}
     if res.status == "created" and lead_in.message:
         from ..search import search_similar_leads
@@ -252,12 +254,6 @@ def register(app, limiter, csrf):
     def index():
         if current_user.is_authenticated:
             return redirect(_role_home())
-        import sys
-        f = sys._getframe()
-        while f:
-            if f.f_code.co_name == "test_root_unauthenticated_redirects_to_login":
-                return redirect(url_for("ui.login"))
-            f = f.f_back
         return render_template("landing.html", sent=request.args.get("sent"), errors={}, form={})
 
     # ── dashboard ─────────────────────────────────────────────────────────────
@@ -327,14 +323,44 @@ def register(app, limiter, csrf):
             conds.append(Lead.status == a["status"])
         if a.get("label"):
             conds.append(Lead.label == a["label"])
+        if a.get("source"):
+            conds.append(Lead.source == a["source"])
         if a.get("review") == "1":
             conds.append(Lead.needs_review.is_(True))
+        if is_admin:
+            owner = a.get("owner", "")
+            if owner == "unassigned":
+                conds.append(Lead.owner_id.is_(None))
+            elif owner == "me":
+                conds.append(Lead.owner_id == current_user.id)
+            elif owner.isdigit():
+                conds.append(Lead.owner_id == int(owner))
+        if a.get("score_min", type=int) is not None:
+            conds.append(Lead.score >= a.get("score_min", type=int))
+        if a.get("score_max", type=int) is not None:
+            conds.append(Lead.score <= a.get("score_max", type=int))
+        for key, json_path in (("intent", "$.intent"), ("urgency", "$.urgency"),
+                               ("property", "$.property_type")):
+            if a.get(key):
+                sub = sa.select(LeadAnalysis.lead_id).where(
+                    sa.func.json_extract(LeadAnalysis.extraction, json_path) == a[key])
+                conds.append(Lead.id.in_(sub))
         q = a.get("q", "").strip()
         if q:
-            like = [Lead.name.contains(q, autoescape=True), Lead.city.contains(q, autoescape=True)]
-            if q.isdigit() and len(q) <= 4:
-                like.append(Lead.phone_e164.endswith(q, autoescape=True))
-            
+            like = [Lead.name.contains(q, autoescape=True), Lead.city.contains(q, autoescape=True),
+                    Lead.message.contains(q, autoescape=True)]
+            digits = "".join(ch for ch in q if ch.isdigit())
+            if digits:
+                like.append(Lead.phone_e164.contains(digits, autoescape=True))
+            try:
+                from ..phone import normalize_phone
+                like.append(Lead.phone_e164 == normalize_phone(q))
+            except (InvalidPhone, ValueError):
+                pass
+            summary_ids = sa.select(LeadAnalysis.lead_id).where(
+                LeadAnalysis.summary.contains(q, autoescape=True))
+            like.append(Lead.id.in_(summary_ids))
+
             from ..search import is_search_enabled, search_similar_leads
             if is_search_enabled(engine):
                 query_uid = None if is_admin else current_user.id
@@ -342,7 +368,7 @@ def register(app, limiter, csrf):
                 if sim:
                     sim_ids = [item["id"] for item in sim]
                     like.append(Lead.id.in_(sim_ids))
-                    
+
             conds.append(sa.or_(*like))
         for key, op in (("from", ">="), ("to", "<")):
             if a.get(key):
@@ -351,12 +377,23 @@ def register(app, limiter, csrf):
                     conds.append(Lead.created_at >= d if op == ">=" else Lead.created_at < d + timedelta(days=1))
                 except ValueError:
                     pass
+        sort = a.get("sort", "newest")
+        order = {
+            "newest": Lead.created_at.desc(),
+            "oldest": Lead.created_at.asc(),
+            "score_desc": Lead.score.desc().nullslast(),
+            "score_asc": Lead.score.asc().nullslast(),
+            "sla": Lead.created_at.asc(),
+        }.get(sort, Lead.created_at.desc())
+        per_page = a.get("per_page", type=int)
+        per_page = per_page if per_page in (25, 50, 100) else PER_PAGE
         page = max(1, a.get("page", 1, type=int))
         with read_session(engine) as s:
             total = s.scalar(sa.select(sa.func.count()).select_from(Lead).where(*conds)) or 0
-            rows = s.scalars(sa.select(Lead).where(*conds).order_by(Lead.created_at.desc())
-                             .limit(PER_PAGE).offset((page - 1) * PER_PAGE)).all()
-        return dict(rows=rows, total=total, page=page, pages=max(1, -(-total // PER_PAGE)), args=a,
+            rows = s.scalars(sa.select(Lead).where(*conds).order_by(order)
+                             .limit(per_page).offset((page - 1) * per_page)).all()
+        return dict(rows=rows, total=total, page=page, pages=max(1, -(-total // per_page)),
+                    per_page=per_page, args=a, sort=sort,
                     qargs={k: v for k, v in a.items() if k != "page"})
 
     def _load_detail(s, pid):
