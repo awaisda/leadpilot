@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 <script src="{{ url_for('static', filename='htmx.min.js') }}" defer></script>
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
-</head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>
+{% block head_extra %}{% endblock %}</head>
+<body{% block body_class %}{% endblock %} hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>
 {% if current_user.is_authenticated %}
 <header class="bar">
   <span class="brand">{{ app_name }}<span> for solar leads</span></span>
@@ -29,6 +29,6 @@
   </form>
 </header>
 {% endif %}
-<main>{% block body %}{% endblock %}</main>
+{% block main %}<main>{% block body %}{% endblock %}</main>{% endblock %}
 </body>
 </html>

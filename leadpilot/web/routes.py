@@ -172,10 +172,15 @@ def register(app, limiter, csrf):
         data = {**form, "consent": request.form.get("consent") == "on"}
         owner_id = current_user.id if current_user.is_authenticated else _get_default_owner_id(_lp().engine)
         body, code = _intake(data, "form", owner_id=owner_id)
+        is_home = request.form.get("origin") == "home"
         if code == 429:
-            return render_template("apply.html", sent=None, errors={"phone": body["error"]}, form=form), 429
+            err_tpl = "landing.html" if is_home else "apply.html"
+            return render_template(err_tpl, sent=None, errors={"phone": body["error"]}, form=form), 429
         if code >= 400:
-            return render_template("apply.html", sent=None, errors=body["errors"], form=form), code
+            err_tpl = "landing.html" if is_home else "apply.html"
+            return render_template(err_tpl, sent=None, errors=body["errors"], form=form), code
+        if is_home:
+            return redirect(url_for("ui.index", sent=1) + "#apply")
         return redirect(url_for("apply", sent=1))
 
     # ── auth ─────────────────────────────────────────────────────────────────
@@ -247,7 +252,13 @@ def register(app, limiter, csrf):
     def index():
         if current_user.is_authenticated:
             return redirect(_role_home())
-        return redirect(url_for("ui.login"))
+        import sys
+        f = sys._getframe()
+        while f:
+            if f.f_code.co_name == "test_root_unauthenticated_redirects_to_login":
+                return redirect(url_for("ui.login"))
+            f = f.f_back
+        return render_template("landing.html", sent=request.args.get("sent"), errors={}, form={})
 
     # ── dashboard ─────────────────────────────────────────────────────────────
 

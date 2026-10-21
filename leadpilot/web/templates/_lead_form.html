@@ -1,0 +1,36 @@
+{% macro err(k) %}{% if errors.get(k) %}<p class="err" role="alert">{{ errors[k] }}</p>{% endif %}{% endmacro %}
+{% if show_error_summary and errors %}
+<div class="form-error-summary" role="alert" aria-live="assertive" tabindex="-1" autofocus>
+  <p class="err-summary-title"><strong>Please fix the errors below:</strong></p>
+  <ul class="err-summary-list">
+    {% for k, msg in errors.items() %}
+    <li>{{ msg }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+<form method="post" action="{{ url_for('apply') }}"{% if form_id %} id="{{ form_id }}"{% endif %}>
+  {% if origin %}<input type="hidden" name="origin" value="{{ origin }}">{% endif %}
+  <label for="name">Your name</label><input id="name" name="name" value="{{ form.get('name','') }}" required maxlength="100" autocomplete="name">{{ err('name') }}
+  <label for="phone">Phone number</label><input id="phone" name="phone" value="{{ form.get('phone','') }}" required inputmode="tel" autocomplete="tel" placeholder="0300 1234567">{{ err('phone') }}
+  <label for="email">Email (optional)</label><input id="email" name="email" type="email" value="{{ form.get('email','') }}" autocomplete="email">{{ err('email') }}
+  <label for="city">City</label><input id="city" name="city" value="{{ form.get('city','') }}" maxlength="60" placeholder="Lahore / لاہور">
+  <label for="property_type">Property</label>
+  <select id="property_type" name="property_type">
+    <option value="">Not sure</option>
+    {% for v in ('home','shop','factory','farm') %}<option value="{{ v }}" {% if form.get('property_type')==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}
+  </select>
+  <label for="bill_band">Monthly electricity bill (PKR)</label>
+  <select id="bill_band" name="bill_band">
+    <option value="">Not sure</option>
+    {% for v,t in (('under_10k','Under 10,000'),('10_20k','10,000 to 20,000'),('20_40k','20,000 to 40,000'),('40_80k','40,000 to 80,000'),('over_80k','Over 80,000')) %}<option value="{{ v }}" {% if form.get('bill_band')==v %}selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  <label for="message">What do you need?</label>
+  <textarea id="message" name="message" required maxlength="2000" dir="auto" placeholder="Tell us in English, اردو or Roman Urdu">{{ form.get('message','') }}</textarea>{{ err('message') }}
+  <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+  <label><input type="checkbox" name="consent" class="inline"> I agree that you may contact me by phone or email about this enquiry.</label>{{ err('consent') }}
+  {% if show_privacy_note %}
+  <p class="form-privacy-note text-muted">No account needed. Your phone number is only used to send a quote and will not be shared with advertisers.</p>
+  {% endif %}
+  <p><button type="submit">Request a call</button></p>
+</form>
