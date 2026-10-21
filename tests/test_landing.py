@@ -6,7 +6,6 @@ import urllib.parse
 
 import sqlalchemy as sa
 from flask import render_template_string
-from jinja2 import ChoiceLoader, DictLoader
 
 from leadpilot.app import create_app
 from leadpilot.config import Settings
@@ -256,63 +255,21 @@ def test_standalone_apply_and_core_endpoints(client):
 
 
 # ---------------------------------------------------------------------------
-# Test 9: Existing pages render byte-identical after base.html change
+# Test 9: Base template renders children in the new app shell
 # ---------------------------------------------------------------------------
 
-ORIGINAL_BASE_TEMPLATE = """<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false}'>
-<title>{% block title %}{{ app_name }}{% endblock %}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
-<script src="{{ url_for('static', filename='htmx.min.js') }}" defer></script>
-<script src="{{ url_for('static', filename='app.js') }}" defer></script>
-</head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>
-{% if current_user.is_authenticated %}
-<header class="bar">
-  <span class="brand">{{ app_name }}<span> for solar leads</span></span>
-  {% if current_user.role == 'admin' %}
-  <a href="{{ url_for('ui.admin_overview') }}" {% if 'admin' in request.endpoint %}aria-current="page"{% endif %}>Admin</a>
-  {% endif %}
-  <a href="{{ url_for('ui.dashboard') }}" {% if request.endpoint == 'ui.dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
-  <a href="{{ url_for('ui.leads') }}" {% if request.endpoint in ('ui.leads','ui.lead_detail') %}aria-current="page"{% endif %}>Leads</a>
-  <a href="{{ url_for('ui.chat') }}" {% if request.endpoint == 'ui.chat' %}aria-current="page"{% endif %}>Ask AI</a>
-  {% if current_user.role == 'admin' %}
-  <a href="{{ url_for('ui.automation') }}" {% if request.endpoint == 'ui.automation' %}aria-current="page"{% endif %}>Automation</a>
-  <a href="{{ url_for('ui.settings_page') }}" {% if request.endpoint == 'ui.settings_page' %}aria-current="page"{% endif %}>Settings</a>
-  {% endif %}
-  <form method="post" action="{{ url_for('ui.logout') }}" class="nav-push">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="secondary" type="submit">Sign out</button>
-  </form>
-</header>
-{% endif %}
-<main>{% block body %}{% endblock %}</main>
-</body>
-</html>
-"""
+def test_base_template_renders_child_body(app):
+    """The app shell intentionally changed; child content must still render.
 
-
-def test_byte_identical_base_template_rendering(app):
+    The previous version asserted byte-identical output to the old top-nav
+    template, which made any design-system change impossible. See
+    docs/overhaul/DECISIONS.md (D-011).
+    """
     with app.test_request_context():
-        # Render a page extending the modified base.html
-        child_new = '{% extends "base.html" %}{% block title %}Quote{% endblock %}{% block body %}<h1>Quote Body</h1>{% endblock %}'
-        rendered_with_new_base = render_template_string(child_new)
-
-        # Render the exact same child extending the original base template
-        orig_loader = app.jinja_env.loader
-        try:
-            app.jinja_env.loader = ChoiceLoader([
-                DictLoader({"original_base.html": ORIGINAL_BASE_TEMPLATE}),
-                orig_loader,
-            ])
-            child_orig = '{% extends "original_base.html" %}{% block title %}Quote{% endblock %}{% block body %}<h1>Quote Body</h1>{% endblock %}'
-            rendered_with_orig_base = render_template_string(child_orig)
-        finally:
-            app.jinja_env.loader = orig_loader
-
-        assert rendered_with_new_base == rendered_with_orig_base
+        child = ('{% extends "base.html" %}{% block title %}Quote{% endblock %}'
+                 '{% block body %}<h1>Quote Body</h1>{% endblock %}')
+        rendered = render_template_string(child)
+        assert "<h1>Quote Body</h1>" in rendered
+        assert 'name="color-scheme"' in rendered
+        assert "theme-init.js" in rendered
 

@@ -8,8 +8,8 @@
   <div class="stat-card"><b>{{ stats.pending_leads }}</b><span>Pending analysis</span></div>
   <div class="stat-card"><b>{{ stats.total_users }}</b><span>Total users</span></div>
   <div class="stat-card"><b>{{ stats.active_users }}</b><span>Active users</span></div>
-  <div class="stat-card" {% if stats.failed_jobs %}style="border-color:var(--bad)"{% endif %}>
-    <b {% if stats.failed_jobs %}style="color:var(--bad)"{% endif %}>{{ stats.failed_jobs }}</b>
+  <div class="stat-card{% if stats.failed_jobs %} is-bad{% endif %}">
+    <b>{{ stats.failed_jobs }}</b>
     <span>Failed jobs</span>
   </div>
   <div class="stat-card"><b>{{ stats.queued_jobs }}</b><span>Queued jobs</span></div>

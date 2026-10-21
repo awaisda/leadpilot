@@ -51,7 +51,7 @@ Three ways in: an Ollama-style or OpenAI-style local server, a plain HTTP endpoi
 | `init` | database, demo scorer, first admin |
 | `up` | web + worker (+ Mailpit and n8n if `START_*=1`) |
 | `web`, `worker` | run one of them alone |
-| `seed-user EMAIL --role agent` | add a staff user |
+| `seed-user EMAIL --role admin\|user` | add a staff user |
 | `train`, `eval-scoring` | retrain the demo scorer; pipeline-validation report |
 | `train-ml-extractor` | train the ML text extractor on the real JSONL dataset |
 | `eval-ml-extractor` | evaluate ML extractor on test split + adversarial set |
@@ -60,9 +60,20 @@ Three ways in: an Ollama-style or OpenAI-style local server, a plain HTTP endpoi
 | `test` | ruff + pytest |
 | `export-n8n` | save n8n workflows into `n8n/workflows/` |
 
-## ML Text Extractor (trained on real data)
+## Extraction and scoring
 
-The project ships a **built-in ML extractor** trained on 6,200 real-style WhatsApp messages (Roman Urdu, English, Urdu script, code-switching). It classifies 6 signals simultaneously using TF-IDF + LinearSVC:
+The default chain is **`ensemble,rules`**. The `ensemble` adapter combines the
+shipped ML extractor with a deterministic multilingual cue layer and the rules
+parser, then the transparent `PointsEngine` turns the fields into an
+explainable 0–100 score. The rules extractor always runs last as a guaranteed
+fallback. See `docs/overhaul/ML_REPORT.md` and `MODEL_CARD.md`.
+
+> **Data honesty:** the shipped artifact is trained on **synthetic** messages
+> generated from phrase banks, not real customer conversations. Metrics below
+> are held-out synthetic metrics, not production accuracy.
+
+The built-in ML extractor classifies 6 signals simultaneously using TF-IDF +
+LinearSVC:
 
 | Head | Val macro-F1 |
 |---|---|
@@ -84,18 +95,33 @@ Expand-Archive leadpilot_dataset_package.zip -DestinationPath data\dataset
 # 2. Train the ML extractor (~30s on a modern CPU)
 python -m leadpilot train-ml-extractor
 
-# 3. Enable it in .env
-EXTRACTOR_CHAIN=ml_extractor,rules
+# 3. Pick the chain in .env (default is already ensemble,rules)
+EXTRACTOR_CHAIN=ensemble,rules
 
 # 4. Evaluate on held-out test split + adversarial set
 python -m leadpilot eval-ml-extractor
 ```
 
-The artifact is saved to `data/ml_extractor.joblib`. The chain config `ml_extractor,rules` means:
-- **ML extractor** runs first and returns rich text classifications
-- **Rules extractor** always runs last as a guaranteed fallback (and always adds injection flags)
+The artifact is saved to `data/ml_extractor.joblib`. The chain config
+`ensemble,rules` means:
+- **Ensemble** normalises the text, gets an ML proposal, merges multilingual
+  cues and grounded numbers, derives the budget band from the bill, writes a
+  factual summary and a deterministic next action
+- **Rules extractor** always runs last as a guaranteed fallback (and always
+  adds injection flags)
+
+Set `SCORING_ENGINE=legacy` to use the old synthetic logistic-regression scorer
+instead of the transparent points engine.
 
 City tiers now cover **81 Pakistani cities** (up from 20), matching the full dataset gazetteer.
+
+## Overhaul status
+
+This repository is mid-overhaul on branch `saas-overhaul`. The honest status,
+evidence, requirement matrix and remaining work live in
+`docs/overhaul/FINAL_REPORT.md`. Start there before trusting any other doc.
+Supporting docs: `ARCHITECTURE.md`, `BASELINE_QUALITY.md`, `DECISIONS.md`,
+`ML_REPORT.md`, `MODEL_CARD.md`, `UI_GUIDE.md`, `PROGRESS.md`.
 
 ## How a lead flows
 1. `POST /api/leads` or `/apply`: validated, phone normalised to E.164 (junk and toll-free rejected), honeypot, rate limits.

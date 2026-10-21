@@ -7,10 +7,10 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
-<main style="max-width:600px;margin:6rem auto;text-align:center;padding:2rem">
-  <h1 style="font-size:3rem;margin-bottom:.5rem">403</h1>
-  <p style="color:var(--muted);font-size:1.15rem">You don't have permission to view this page.</p>
-  <a href="/" class="btn" style="margin-top:1.5rem;display:inline-block">Go home</a>
+<main class="error-page">
+  <h1 class="error-code">403</h1>
+  <p class="error-lede">You don't have permission to view this page.</p>
+  <a href="/" class="btn error-action">Go home</a>
 </main>
 </body>
 </html>

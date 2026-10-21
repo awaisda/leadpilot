@@ -1,16 +1,16 @@
 {% extends "base.html" %}{% block title %}Leads — {{ app_name }}{% endblock %}
 {% block body %}
 <h1>{% if current_user.role == 'admin' %}All Leads{% else %}My Leads{% endif %}
-  {% if request.args.get('submitted') %}<span class="badge warm" style="font-size:.8rem">Lead submitted!</span>{% endif %}
+  {% if request.args.get('submitted') %}<span class="badge warm badge-sm">Lead submitted!</span>{% endif %}
 </h1>
 
 {# ── Quick submit form (for logged-in users) ── #}
-<details class="card" style="max-width:640px;margin-bottom:1.5rem" {% if submit_errors %}open{% endif %}>
-  <summary style="cursor:pointer;font-weight:600;padding:.2rem 0">+ Submit a new lead</summary>
-  <form method="post" style="margin-top:1rem">
+<details class="card card-form" {% if submit_errors %}open{% endif %}>
+  <summary class="summary-toggle">+ Submit a new lead</summary>
+  <form method="post" class="form-stack">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% for f, m in (submit_errors or {}).items() %}<p class="err">{{ m }}</p>{% endfor %}
-    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+    <div class="grid-2">
       <div>
         <label for="sl-name">Name</label>
         <input id="sl-name" name="name" required value="{{ submit_form.get('name','') }}">
@@ -34,7 +34,7 @@
       </div>
     </div>
     <label for="sl-msg">Message / note</label>
-    <textarea id="sl-msg" name="message" required style="max-width:none">{{ submit_form.get('message','') }}</textarea>
+    <textarea id="sl-msg" name="message" class="input-max-none" required>{{ submit_form.get('message','') }}</textarea>
     <input type="hidden" name="consent" value="on">
     <input class="hp" name="website" tabindex="-1" autocomplete="off" value="">
     <p><button type="submit">Submit lead</button></p>
@@ -43,7 +43,7 @@
 
 {# ── Filters ── #}
 <form class="filters" method="get">
-  <div><label for="q">Name, city or last 4 digits</label><input id="q" name="q" value="{{ args.get('q','') }}"></div>
+  <div><label for="q">Name, phone, city or message</label><input id="q" name="q" value="{{ args.get('q','') }}" placeholder="0300... / solar / Lahore"></div>
   <div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for v in ('new','contacted','quoted','won','lost') %}<option value="{{ v }}" {% if args.get('status')==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select></div>
   <div><label for="label">Label</label><select id="label" name="label"><option value="">All</option>{% for v in ('hot','warm','cold') %}<option value="{{ v }}" {% if args.get('label')==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select></div>
   <div><label for="from">From</label><input id="from" name="from" type="date" value="{{ args.get('from','') }}"></div>
