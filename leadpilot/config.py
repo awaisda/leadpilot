@@ -20,9 +20,10 @@ class Settings:
     database_url: str = "sqlite:///data/leadpilot.db"
     scorer_path: str = "data/scorer.joblib"
     custom_scorer_path: str = ""
+    scoring_engine: str = "points"
     ml_extractor_path: str = "data/ml_extractor.joblib"
     dataset_dir: str = "data/dataset/leadpilot_package/dataset"
-    extractor_chain: tuple[str, ...] = ("custom_http", "rules")
+    extractor_chain: tuple[str, ...] = ("ensemble", "rules")
     model_timeout_s: float = 30.0
     job_max_attempts: int = 3
     custom_http_url: str = "http://127.0.0.1:11434/api/chat"
@@ -65,13 +66,14 @@ class Settings:
     @classmethod
     def from_env(cls) -> Settings:
         load_dotenv()
-        chain = tuple(x.strip() for x in os.getenv("EXTRACTOR_CHAIN", "custom_http,rules").split(",") if x.strip())
+        chain = tuple(x.strip() for x in os.getenv("EXTRACTOR_CHAIN", "ensemble,rules").split(",") if x.strip())
         s = cls(
             app_env=os.getenv("APP_ENV", "dev"),
             secret_key=os.getenv("FLASK_SECRET_KEY", cls.secret_key),
             database_url=os.getenv("DATABASE_URL", cls.database_url),
             scorer_path=os.getenv("SCORER_PATH", cls.scorer_path),
             custom_scorer_path=os.getenv("CUSTOM_SCORER_PATH", ""),
+            scoring_engine=os.getenv("SCORING_ENGINE", "points"),
             ml_extractor_path=os.getenv("ML_EXTRACTOR_PATH", cls.ml_extractor_path),
             dataset_dir=os.getenv("DATASET_DIR", cls.dataset_dir),
             extractor_chain=chain,

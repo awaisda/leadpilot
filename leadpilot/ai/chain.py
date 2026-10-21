@@ -69,6 +69,14 @@ def build_adapters(settings: Settings) -> list[Extractor]:
         elif name == "ml_extractor":
             from .adapters.ml_extractor_adapter import MLExtractorAdapter
             adapters.append(MLExtractorAdapter(settings.ml_extractor_path))
+        elif name == "ensemble":
+            from .ensemble import EnsembleExtractor
+            try:
+                adapters.append(EnsembleExtractor(settings.ml_extractor_path))
+            except Exception as exc:
+                log.error("ensemble adapter unavailable (%s); falling back to rules. "
+                          "Run `python -m leadpilot check-env` to diagnose.", exc)
+                continue
         elif name == "rules":
             adapters.append(RulesExtractor())
         else:

@@ -5,7 +5,8 @@ from typing import Protocol
 
 from ..schemas import Extraction
 
-ERROR_KINDS = ("timeout", "connection", "server_error", "too_large", "bad_json", "schema_invalid", "refused")
+ERROR_KINDS = ("timeout", "connection", "server_error", "too_large", "bad_json",
+               "schema_invalid", "validation_error", "model_unavailable", "refused")
 
 
 class ProviderError(Exception):

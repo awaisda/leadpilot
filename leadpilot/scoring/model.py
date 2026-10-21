@@ -6,7 +6,6 @@ import hashlib
 import importlib
 import json
 import math
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
@@ -24,6 +23,7 @@ from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from .engine import PointsEngine, ScoreResult, to_label
 from .features import BUDGET, FEATURES, GROUPS, PROPS, URGENCY
 from .generator import GENERATOR_VERSION, generate
 
@@ -97,25 +97,13 @@ def load_scorer(settings) -> Scorer:
     if settings.custom_scorer_path:
         mod, cls = settings.custom_scorer_path.split(":", 1)
         return getattr(importlib.import_module(mod), cls)()
-    return SyntheticScorer(settings.scorer_path)
-
-
-@dataclass
-class ScoreResult:
-    score: int
-    label: str
-    p_hot: float
-    factors: list[str]
-    caps: list[str] = field(default_factory=list)
-    needs_review: bool = False
+    if getattr(settings, "scoring_engine", "points") == "legacy":
+        return SyntheticScorer(settings.scorer_path)
+    return PointsEngine()
 
 
 def _score(p: dict[str, float]) -> int:
     return round(100 * (p["hot"] + 0.5 * p["warm"]))
-
-
-def to_label(score: int, hot_t: int, warm_t: int) -> str:
-    return "hot" if score >= hot_t else "warm" if score >= warm_t else "cold"
 
 
 def _describe(group: str, feats: dict, resolved: dict) -> str:
@@ -147,6 +135,11 @@ def score_lead(
     warm_t: int,
     extraction: Extraction | None = None,
 ) -> ScoreResult:
+    if getattr(scorer, "is_points_engine", False):
+        return scorer.score(
+            feats, resolved, extraction=extraction, injection=injection,
+            hot_t=hot_t, warm_t=warm_t,
+        )
     p = scorer.predict_proba(feats)
     score = _score(p)
 
