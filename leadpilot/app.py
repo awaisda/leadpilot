@@ -5,12 +5,12 @@ import logging
 from types import SimpleNamespace
 
 import sqlalchemy as sa
-from flask import Flask, jsonify, redirect, url_for
+from flask import Flask, jsonify, redirect, request, url_for
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_login import LoginManager
 from flask_talisman import Talisman
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import Settings
@@ -67,8 +67,16 @@ def create_app(settings: Settings | None = None, *, csrf_enabled: bool = True, e
 
     @login_manager.unauthorized_handler
     def _unauthorized():
-        from flask import request
+        if request.path.startswith("/api/"):
+            return jsonify(error="Authentication required.", code="auth_required"), 401
         return redirect(url_for("ui.login", next=request.path))
+
+    @app.errorhandler(CSRFError)
+    def _csrf_error(error):
+        # Browser fetch() calls need a JSON error instead of the default HTML page.
+        if request.path.startswith("/api/"):
+            return jsonify(error="CSRF token missing or invalid.", code="csrf_failed"), 400
+        return error.description, 400
 
     from .internal.routes import bp as internal_bp
     from .web.routes import register

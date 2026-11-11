@@ -5,7 +5,7 @@
 <p><span class="badge {{ target_user.role }}">{{ target_user.role }}</span>
    {% if not target_user.active %}<span class="badge disabled">disabled</span>{% endif %}
 </p>
-<div class="table-wrap"><table><thead><tr><th>Lead</th><th>Score</th><th>Status</th><th>Received</th></tr></thead><tbody>
-{% for r in rows %}{% include "_row.html" %}{% else %}<tr><td colspan="4">No leads for this user.</td></tr>{% endfor %}
+<div class="table-wrap"><table><thead><tr><th>Lead</th><th>Score</th><th>Status</th><th>Assigned to</th><th>Received</th></tr></thead><tbody>
+{% for r in rows %}{% include "_row.html" %}{% else %}<tr><td colspan="5">No leads for this user.</td></tr>{% endfor %}
 </tbody></table></div>
 {% endblock %}

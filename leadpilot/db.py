@@ -21,7 +21,7 @@ from pathlib import Path
 import sqlalchemy as sa
 from flask_login import UserMixin
 from sqlalchemy import ForeignKey, Index, text
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
 
 log = logging.getLogger("leadpilot.db")
 
@@ -173,6 +173,7 @@ class Lead(Base):
     label: Mapped[str | None] = mapped_column(sa.String(5))
     # owner_id: nullable — NULL means admin-owned / pre-migration
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    owner: Mapped[User | None] = relationship("User", foreign_keys=[owner_id])
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     analyzed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     contacted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

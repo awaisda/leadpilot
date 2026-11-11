@@ -161,7 +161,7 @@ class TestDataIsolation:
         lid2 = make_lead(engine, phone="+923001110002", owner_id=uid2, name="Lead of User2")
         return uid1, uid2, lid1, lid2
 
-    def test_user_cannot_view_other_users_lead(self, app, engine):
+    def test_user_can_view_other_users_lead(self, app, engine):
         uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
         # Log in as user1
         c = app.test_client()
@@ -170,7 +170,7 @@ class TestDataIsolation:
         with read_session(engine) as s:
             lead2 = s.get(Lead, lid2)
         r = c.get(f"/leads/{lead2.public_id}")
-        assert r.status_code == 403
+        assert r.status_code == 200
 
     def test_user_can_view_own_lead(self, app, engine):
         uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
@@ -182,15 +182,15 @@ class TestDataIsolation:
         r = c.get(f"/leads/{lead1.public_id}")
         assert r.status_code == 200
 
-    def test_user_cannot_add_note_to_other_users_lead(self, app, engine):
+    def test_user_can_add_note_to_other_users_lead(self, app, engine):
         uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
         c = app.test_client()
         c.post("/login", data={"email": "u1@iso.test", "password": "password-one"})
         from leadpilot.db import Lead, read_session
         with read_session(engine) as s:
             lead2 = s.get(Lead, lid2)
-        r = c.post(f"/leads/{lead2.public_id}/note", data={"text": "hacked"})
-        assert r.status_code == 403
+        r = c.post(f"/leads/{lead2.public_id}/note", data={"text": "installer note"})
+        assert r.status_code == 302
 
     def test_admin_can_view_any_lead(self, admin_client, engine):
         import sqlalchemy as sa
@@ -208,6 +208,63 @@ class TestDataIsolation:
             lead = s.get(Lead, lid)
         r = admin_client.get(f"/leads/{lead.public_id}")
         assert r.status_code == 200
+
+    def test_installer_sees_all_leads_including_own_and_others_in_list(self, app, engine):
+        uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
+        c = app.test_client()
+        c.post("/login", data={"email": "u1@iso.test", "password": "password-one"})
+        r = c.get("/leads")
+        assert r.status_code == 200
+        html = r.get_data(as_text=True)
+        # Both own lead and other user's lead appear in the leads list
+        assert "Lead of User1" in html
+        assert "Lead of User2" in html
+        assert "Assigned to" in html
+        assert "User One" in html
+        assert "User Two" in html
+
+    def test_installer_view_tabs_filter_by_owner(self, app, engine):
+        uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
+        make_lead(engine, phone="+923001110003", owner_id=None, name="Orphan Solar")
+        c = app.test_client()
+        c.post("/login", data={"email": "u1@iso.test", "password": "password-one"})
+
+        # "My Leads" tab
+        r_my = c.get("/leads?owner=me")
+        assert r_my.status_code == 200
+        html_my = r_my.get_data(as_text=True)
+        assert "Lead of User1" in html_my
+        assert "Lead of User2" not in html_my
+        assert "Orphan Solar" not in html_my
+
+        # "Unassigned" tab
+        r_un = c.get("/leads?owner=unassigned")
+        assert r_un.status_code == 200
+        html_un = r_un.get_data(as_text=True)
+        assert "Orphan Solar" in html_un
+        assert "Lead of User1" not in html_un
+        assert "Lead of User2" not in html_un
+
+    def test_lead_detail_shows_assigned_owner(self, app, engine):
+        uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
+        c = app.test_client()
+        c.post("/login", data={"email": "u1@iso.test", "password": "password-one"})
+        from leadpilot.db import Lead, read_session
+        with read_session(engine) as s:
+            lead1 = s.get(Lead, lid1)
+            lead2 = s.get(Lead, lid2)
+
+        r1 = c.get(f"/leads/{lead1.public_id}")
+        assert r1.status_code == 200
+        html1 = r1.get_data(as_text=True)
+        assert "Assigned to" in html1
+        assert "User One" in html1
+
+        r2 = c.get(f"/leads/{lead2.public_id}")
+        assert r2.status_code == 200
+        html2 = r2.get_data(as_text=True)
+        assert "Assigned to" in html2
+        assert "User Two" in html2
 
 
 # ---------------------------------------------------------------------------

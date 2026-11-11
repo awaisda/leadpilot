@@ -2,5 +2,16 @@
   <td><a href="{{ url_for('ui.lead_detail', pid=r.public_id) }}">{{ r.name }}</a>{% if r.city %}<br><small>{{ r.city }}</small>{% endif %}</td>
   <td>{% if r.analysis_state == 'pending' %}<span class="badge wait">Analysing</span>{% else %}<span class="badge {{ r.label }}">{{ r.label|capitalize }} {{ r.score }}</span>{% if r.needs_review %} <span class="badge review">Review</span>{% endif %}{% endif %}</td>
   <td>{{ r.status|capitalize }}</td>
+  <td>
+    {% if r.owner %}
+      {% if r.owner_id == current_user.id %}
+        <b>{{ r.owner.name or r.owner.email.split('@')[0] }}</b> <span class="badge user badge-sm">You</span>
+      {% else %}
+        {{ r.owner.name or r.owner.email.split('@')[0] }}{% if r.owner.role == 'admin' %} <span class="badge admin badge-sm">Admin</span>{% endif %}
+      {% endif %}
+    {% else %}
+      <span class="badge wait badge-sm">Unassigned</span>
+    {% endif %}
+  </td>
   <td>{{ r.created_at|pkt }}</td>
 </tr>

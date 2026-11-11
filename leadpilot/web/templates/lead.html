@@ -7,7 +7,7 @@
   {% if lead.needs_review %}<span class="badge review">Needs review</span>{% endif %}</h1>
 {% if error %}<p class="banner" role="alert">{{ error }}</p>{% endif %}
 <div class="grid">
-  <div class="card"><h2>Contact</h2><dl class="kv"><dt>Phone</dt><dd>{{ lead.phone_e164 }}</dd><dt>Email</dt><dd>{{ lead.email or '-' }}</dd><dt>City</dt><dd>{{ lead.city or ext.get('city') or '-' }}</dd><dt>Status</dt><dd>{{ lead.status|capitalize }}</dd><dt>Received</dt><dd>{{ lead.created_at|pkt }}</dd></dl></div>
+  <div class="card"><h2>Contact</h2><dl class="kv"><dt>Phone</dt><dd>{{ lead.phone_e164 }}</dd><dt>Email</dt><dd>{{ lead.email or '-' }}</dd><dt>City</dt><dd>{{ lead.city or ext.get('city') or '-' }}</dd><dt>Status</dt><dd>{{ lead.status|capitalize }}</dd><dt>Assigned to</dt><dd>{% if lead.owner %}{{ lead.owner.name or lead.owner.email }}{% if lead.owner_id == current_user.id %} <span class="badge user badge-sm">You</span>{% endif %}{% if lead.owner.role == 'admin' %} <span class="badge admin badge-sm">Admin</span>{% endif %}{% else %}<span class="badge wait badge-sm">Unassigned</span>{% endif %}</dd><dt>Received</dt><dd>{{ lead.created_at|pkt }}</dd></dl></div>
   <div class="card"><h2>Message</h2><div class="msg" lang="{{ 'ur' if ext.get('language') in ('ur','mixed') else 'en' }}" dir="auto">{{ lead.message }}</div></div>
 </div>
 {% if an %}

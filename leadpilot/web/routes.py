@@ -12,9 +12,10 @@ from flask import Blueprint, abort, current_app, jsonify, redirect, render_templ
 from flask_login import current_user, login_required, login_user, logout_user
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import joinedload
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from ..ai.chat import answer_question
+from ..ai.chat import answer_with_context
 from ..db import (
     Activity,
     AppSetting,
@@ -125,11 +126,8 @@ def _intake(data: dict, source: str, owner_id: int | None = None):
 
 
 def _check_lead_access(lead: Lead) -> None:
-    """403 if the current user does not own this lead (admins always pass)."""
-    if current_user.role == "admin":
-        return
-    if lead.owner_id != current_user.id:
-        abort(403)
+    """All authenticated users (admins and installers) can view leads."""
+    return
 
 
 # ---------------------------------------------------------------------------
@@ -268,11 +266,9 @@ def register(app, limiter, csrf):
         week0 = now - timedelta(days=7)
         engine = _lp().engine
 
-        # base filter: admin sees all, user sees own
+        # base filter: all users (admin and installer) see all leads
         def _base_cond():
-            if current_user.role == "admin":
-                return []
-            return [Lead.owner_id == current_user.id]
+            return []
 
         with read_session(engine) as s:
             bc = _base_cond()
@@ -289,12 +285,12 @@ def register(app, limiter, csrf):
                 "lost_month": c(Lead.status == "lost", Lead.closed_at >= month0),
                 "pending": c(Lead.analysis_state == "pending"),
             }
-            recent = s.scalars(sa.select(Lead).where(*bc).order_by(Lead.created_at.desc()).limit(8)).all()
-            # chat history for current user (last 20)
-            chat = s.scalars(
+            recent = s.scalars(sa.select(Lead).options(joinedload(Lead.owner)).where(*bc).order_by(Lead.created_at.desc()).limit(8)).all()
+            # chat history for current user (latest 20, displayed oldest-first)
+            chat = list(reversed(s.scalars(
                 sa.select(ChatMessage).where(ChatMessage.user_id == current_user.id)
-                .order_by(ChatMessage.created_at.asc()).limit(20)
-            ).all()
+                .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc()).limit(20)
+            ).all()))
         return render_template("dashboard.html", kpi=kpi, recent=recent, chat=chat)
 
     # ── leads ─────────────────────────────────────────────────────────────────
@@ -317,8 +313,7 @@ def register(app, limiter, csrf):
 
     def _leads_ctx(engine):
         a = request.args
-        is_admin = current_user.role == "admin"
-        conds = [] if is_admin else [Lead.owner_id == current_user.id]
+        conds = []
         if a.get("status"):
             conds.append(Lead.status == a["status"])
         if a.get("label"):
@@ -327,14 +322,6 @@ def register(app, limiter, csrf):
             conds.append(Lead.source == a["source"])
         if a.get("review") == "1":
             conds.append(Lead.needs_review.is_(True))
-        if is_admin:
-            owner = a.get("owner", "")
-            if owner == "unassigned":
-                conds.append(Lead.owner_id.is_(None))
-            elif owner == "me":
-                conds.append(Lead.owner_id == current_user.id)
-            elif owner.isdigit():
-                conds.append(Lead.owner_id == int(owner))
         if a.get("score_min", type=int) is not None:
             conds.append(Lead.score >= a.get("score_min", type=int))
         if a.get("score_max", type=int) is not None:
@@ -363,7 +350,7 @@ def register(app, limiter, csrf):
 
             from ..search import is_search_enabled, search_similar_leads
             if is_search_enabled(engine):
-                query_uid = None if is_admin else current_user.id
+                query_uid = current_user.id if a.get("owner") == "me" else None
                 sim = search_similar_leads(engine, q, query_uid, limit=20)
                 if sim:
                     sim_ids = [item["id"] for item in sim]
@@ -377,6 +364,17 @@ def register(app, limiter, csrf):
                     conds.append(Lead.created_at >= d if op == ">=" else Lead.created_at < d + timedelta(days=1))
                 except ValueError:
                     pass
+
+        base_conds = list(conds)
+
+        owner = a.get("owner", "")
+        if owner == "unassigned":
+            conds.append(Lead.owner_id.is_(None))
+        elif owner == "me":
+            conds.append(Lead.owner_id == current_user.id)
+        elif owner.isdigit():
+            conds.append(Lead.owner_id == int(owner))
+
         sort = a.get("sort", "newest")
         order = {
             "newest": Lead.created_at.desc(),
@@ -390,14 +388,20 @@ def register(app, limiter, csrf):
         page = max(1, a.get("page", 1, type=int))
         with read_session(engine) as s:
             total = s.scalar(sa.select(sa.func.count()).select_from(Lead).where(*conds)) or 0
-            rows = s.scalars(sa.select(Lead).where(*conds).order_by(order)
+            count_all = s.scalar(sa.select(sa.func.count()).select_from(Lead).where(*base_conds)) or 0
+            count_me = s.scalar(sa.select(sa.func.count()).select_from(Lead).where(*base_conds, Lead.owner_id == current_user.id)) or 0
+            count_unassigned = s.scalar(sa.select(sa.func.count()).select_from(Lead).where(*base_conds, Lead.owner_id.is_(None))) or 0
+            rows = s.scalars(sa.select(Lead).options(joinedload(Lead.owner)).where(*conds).order_by(order)
                              .limit(per_page).offset((page - 1) * per_page)).all()
+        qargs = {k: v for k, v in a.items() if k != "page"}
+        qargs_no_owner = {k: v for k, v in qargs.items() if k != "owner"}
         return dict(rows=rows, total=total, page=page, pages=max(1, -(-total // per_page)),
                     per_page=per_page, args=a, sort=sort,
-                    qargs={k: v for k, v in a.items() if k != "page"})
+                    qargs=qargs, qargs_no_owner=qargs_no_owner,
+                    counts={"all": count_all, "me": count_me, "unassigned": count_unassigned})
 
     def _load_detail(s, pid):
-        lead = s.scalar(sa.select(Lead).where(Lead.public_id == pid))
+        lead = s.scalar(sa.select(Lead).options(joinedload(Lead.owner)).where(Lead.public_id == pid))
         if lead is None:
             abort(404)
         return lead
@@ -473,6 +477,14 @@ def register(app, limiter, csrf):
 
     # ── chat ─────────────────────────────────────────────────────────────────
 
+    def _chat_history(engine, limit: int = 12) -> list[dict]:
+        with read_session(engine) as s:
+            rows = s.scalars(
+                sa.select(ChatMessage).where(ChatMessage.user_id == current_user.id)
+                .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc()).limit(limit)
+            ).all()
+        return [{"role": row.role, "content": row.content} for row in reversed(rows)]
+
     @ui.route("/chat", methods=["GET", "POST"])
     @login_required
     def chat():
@@ -486,23 +498,93 @@ def register(app, limiter, csrf):
             question = request.form.get("question", "").strip()[:2000]
             if question:
                 try:
-                    answer, model_available = answer_question(settings, engine, current_user, question)
-                except Exception as exc:
-                    current_app.logger.exception("Chat question failed: %s", exc)
-                    answer = f"Error processing question: {exc}"
+                    result = answer_with_context(
+                        settings, engine, current_user, question, _chat_history(engine, 12)
+                    )
+                    answer, model_available = result.text, result.model_available
+                except Exception:
+                    current_app.logger.exception("Chat question failed")
+                    answer = "The assistant could not process that question. Please try again."
                     model_available = False
                 with write_session(engine) as s:
                     s.add(ChatMessage(user_id=current_user.id, role="user", content=question))
                     s.add(ChatMessage(user_id=current_user.id, role="assistant", content=answer))
 
         with read_session(engine) as s:
-            history = s.scalars(
+            history = list(reversed(s.scalars(
                 sa.select(ChatMessage).where(ChatMessage.user_id == current_user.id)
-                .order_by(ChatMessage.created_at.asc()).limit(100)
-            ).all()
+                .order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc()).limit(50)
+            ).all()))
 
         return render_template("chat.html", history=history, model_available=model_available,
                                last_question=question, last_answer=answer)
+
+    @ui.post("/api/chat")
+    @login_required
+    @limiter.limit("10 per minute;60 per hour")
+    def chat_api():
+        """Asynchronous chat endpoint used by app.js; never redirects on success."""
+        engine = _lp().engine
+        settings = _lp().settings
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            payload = request.form
+        raw_question = payload.get("question")
+        if raw_question is not None and not isinstance(raw_question, str):
+            return jsonify(
+                ok=False,
+                error="The question must be text.",
+                error_code="invalid_question",
+            ), 400
+        question = (raw_question or "").strip()
+        if not question:
+            return jsonify(ok=False, error="Please type a question.", error_code="empty_question"), 400
+        if len(question) > 2000:
+            return jsonify(
+                ok=False,
+                error="Questions are limited to 2000 characters.",
+                error_code="question_too_long",
+            ), 400
+        try:
+            result = answer_with_context(
+                settings, engine, current_user, question, _chat_history(engine, 12)
+            )
+            answer = (result.text or "The assistant returned an empty answer.")[:8000]
+            with write_session(engine) as s:
+                s.add(ChatMessage(user_id=current_user.id, role="user", content=question))
+                s.add(ChatMessage(user_id=current_user.id, role="assistant", content=answer))
+        except Exception:
+            current_app.logger.exception("Chat API failed")
+            return jsonify(
+                ok=False,
+                error="The assistant could not process that question. Please try again.",
+                error_code="server_error",
+            ), 500
+        live_tools = {
+            "get_lead_details", "get_lead_activity", "get_lead_statistics",
+            "search_leads", "get_recent_activity", "get_workflow_status",
+        }
+        source = "local_model"
+        has_live = any(item in live_tools for item in result.tools)
+        has_source = "search_project_knowledge" in result.tools
+        if has_live and has_source:
+            source = "mixed"
+        elif has_live:
+            source = "live_database"
+        elif has_source:
+            source = "verified_repository"
+        return jsonify(
+            ok=result.error_code is None,
+            answer=answer,
+            sources=result.sources[:8],
+            error_code=result.error_code,
+            meta={
+                "intent": result.intent,
+                "used_model": result.used_model,
+                "tools": result.tools,
+                "source": source,
+            },
+        )
 
     # ── automation + settings ─────────────────────────────────────────────────
 
@@ -570,7 +652,7 @@ def register(app, limiter, csrf):
                 "failed_jobs": jc(Job.state == "failed"),
                 "queued_jobs": jc(Job.state == "queued"),
             }
-            recent_leads = s.scalars(sa.select(Lead).order_by(Lead.created_at.desc()).limit(10)).all()
+            recent_leads = s.scalars(sa.select(Lead).options(joinedload(Lead.owner)).order_by(Lead.created_at.desc()).limit(10)).all()
             failed_jobs = s.scalars(
                 sa.select(Job).where(Job.state == "failed").order_by(Job.id.desc()).limit(20)
             ).all()
@@ -667,7 +749,7 @@ def register(app, limiter, csrf):
             if user is None:
                 abort(404)
             rows = s.scalars(
-                sa.select(Lead).where(Lead.owner_id == uid).order_by(Lead.created_at.desc()).limit(100)
+                sa.select(Lead).options(joinedload(Lead.owner)).where(Lead.owner_id == uid).order_by(Lead.created_at.desc()).limit(100)
             ).all()
         return render_template("admin_user_leads.html", target_user=user, rows=rows)
 

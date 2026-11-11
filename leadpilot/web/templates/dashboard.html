@@ -15,9 +15,9 @@
   <div class="card kpi"><b>{{ kpi.lost_month }}</b><span>Lost this month</span></div>
 </div>
 
-<h2>{% if current_user.role == 'admin' %}Latest leads (all){% else %}My recent leads{% endif %}</h2>
-<div class="table-wrap"><table><thead><tr><th>Lead</th><th>Score</th><th>Status</th><th>Received</th></tr></thead><tbody>
-{% for r in recent %}{% include "_row.html" %}{% else %}<tr><td colspan="4">No leads yet. <a href="{{ url_for('ui.leads') }}">Add a lead</a> to get started.</td></tr>{% endfor %}
+<h2>Latest leads</h2>
+<div class="table-wrap"><table><thead><tr><th>Lead</th><th>Score</th><th>Status</th><th>Assigned to</th><th>Received</th></tr></thead><tbody>
+{% for r in recent %}{% include "_row.html" %}{% else %}<tr><td colspan="5">No leads yet. <a href="{{ url_for('ui.leads') }}">Add a lead</a> to get started.</td></tr>{% endfor %}
 </tbody></table></div>
 
 <h2>Ask AI <small class="text-muted fw-normal">— quick questions about solar leads</small></h2>
