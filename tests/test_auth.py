@@ -4,8 +4,8 @@ Covers:
 - Login redirects by role (admin -> /admin, user -> /leads)
 - Unauthenticated users redirected to /login
 - Admin-only routes return 403 for regular users
-- User data isolation (cannot see another user's lead)
-- Signup validation (min length, duplicate email, role always user)
+- Installer isolation (own leads plus the pool)
+- No public signup; login lockout
 - Disabled user cannot log in
 - Legacy hash user can still log in (werkzeug default = scrypt/pbkdf2)
 - POST without CSRF token is rejected (when CSRF enabled)
@@ -19,7 +19,7 @@ from werkzeug.security import generate_password_hash
 from leadpilot.app import create_app
 from leadpilot.db import User, write_session
 
-from .conftest import add_user, login, make_lead
+from .conftest import add_user, make_lead
 
 # ---------------------------------------------------------------------------
 # fixtures
@@ -51,7 +51,7 @@ class TestLoginRedirect:
         add_user(engine, email="u@x.test", role="user")
         r = client.post("/login", data={"email": "u@x.test", "password": "correct-horse-1"})
         assert r.status_code == 302
-        assert "/leads" in r.headers["Location"]
+        assert "/dashboard" in r.headers["Location"]
 
     def test_already_logged_in_admin_gets_redirect(self, admin_client):
         r = admin_client.get("/login")
@@ -161,7 +161,7 @@ class TestDataIsolation:
         lid2 = make_lead(engine, phone="+923001110002", owner_id=uid2, name="Lead of User2")
         return uid1, uid2, lid1, lid2
 
-    def test_user_can_view_other_users_lead(self, app, engine):
+    def test_user_cannot_view_other_users_lead(self, app, engine):
         uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
         # Log in as user1
         c = app.test_client()
@@ -170,7 +170,7 @@ class TestDataIsolation:
         with read_session(engine) as s:
             lead2 = s.get(Lead, lid2)
         r = c.get(f"/leads/{lead2.public_id}")
-        assert r.status_code == 200
+        assert r.status_code == 404
 
     def test_user_can_view_own_lead(self, app, engine):
         uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
@@ -182,7 +182,7 @@ class TestDataIsolation:
         r = c.get(f"/leads/{lead1.public_id}")
         assert r.status_code == 200
 
-    def test_user_can_add_note_to_other_users_lead(self, app, engine):
+    def test_user_cannot_add_note_to_other_users_lead(self, app, engine):
         uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
         c = app.test_client()
         c.post("/login", data={"email": "u1@iso.test", "password": "password-one"})
@@ -190,7 +190,7 @@ class TestDataIsolation:
         with read_session(engine) as s:
             lead2 = s.get(Lead, lid2)
         r = c.post(f"/leads/{lead2.public_id}/note", data={"text": "installer note"})
-        assert r.status_code == 302
+        assert r.status_code == 404
 
     def test_admin_can_view_any_lead(self, admin_client, engine):
         import sqlalchemy as sa
@@ -209,113 +209,48 @@ class TestDataIsolation:
         r = admin_client.get(f"/leads/{lead.public_id}")
         assert r.status_code == 200
 
-    def test_installer_sees_all_leads_including_own_and_others_in_list(self, app, engine):
-        uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
-        c = app.test_client()
-        c.post("/login", data={"email": "u1@iso.test", "password": "password-one"})
-        r = c.get("/leads")
-        assert r.status_code == 200
-        html = r.get_data(as_text=True)
-        # Both own lead and other user's lead appear in the leads list
-        assert "Lead of User1" in html
-        assert "Lead of User2" in html
-        assert "Assigned to" in html
-        assert "User One" in html
-        assert "User Two" in html
-
-    def test_installer_view_tabs_filter_by_owner(self, app, engine):
-        uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
+    def test_installer_list_hides_other_installers_leads(self, app, engine):
+        self._create_two_users_and_leads(engine)
         make_lead(engine, phone="+923001110003", owner_id=None, name="Orphan Solar")
         c = app.test_client()
         c.post("/login", data={"email": "u1@iso.test", "password": "password-one"})
+        for path in ("/leads", "/pipeline", "/dashboard", "/leads/export.csv", "/leads?q=Lead"):
+            assert "Lead of User2" not in c.get(path).get_data(as_text=True), path
+        html = c.get("/leads").get_data(as_text=True)
+        assert "Lead of User1" in html and "Orphan Solar" in html
+        mine = c.get("/leads?owner=me").get_data(as_text=True)
+        assert "Lead of User1" in mine and "Orphan Solar" not in mine
 
-        # "My Leads" tab
-        r_my = c.get("/leads?owner=me")
-        assert r_my.status_code == 200
-        html_my = r_my.get_data(as_text=True)
-        assert "Lead of User1" in html_my
-        assert "Lead of User2" not in html_my
-        assert "Orphan Solar" not in html_my
-
-        # "Unassigned" tab
-        r_un = c.get("/leads?owner=unassigned")
-        assert r_un.status_code == 200
-        html_un = r_un.get_data(as_text=True)
-        assert "Orphan Solar" in html_un
-        assert "Lead of User1" not in html_un
-        assert "Lead of User2" not in html_un
-
-    def test_lead_detail_shows_assigned_owner(self, app, engine):
-        uid1, uid2, lid1, lid2 = self._create_two_users_and_leads(engine)
+    def test_pool_lead_is_read_only_until_claimed(self, app, engine):
+        from leadpilot.db import Lead, read_session
+        uid1, *_ = self._create_two_users_and_leads(engine)
+        lid = make_lead(engine, phone="+923001110004", owner_id=None, name="Pool Lead")
+        with read_session(engine) as s:
+            pid = s.get(Lead, lid).public_id
         c = app.test_client()
         c.post("/login", data={"email": "u1@iso.test", "password": "password-one"})
-        from leadpilot.db import Lead, read_session
+        assert c.post(f"/leads/{pid}/status", data={"to": "contacted"}).status_code == 403
+        assert c.post(f"/leads/{pid}/claim").status_code == 302
+        assert c.post(f"/leads/{pid}/status", data={"to": "contacted"}).status_code == 302
         with read_session(engine) as s:
-            lead1 = s.get(Lead, lid1)
-            lead2 = s.get(Lead, lid2)
-
-        r1 = c.get(f"/leads/{lead1.public_id}")
-        assert r1.status_code == 200
-        html1 = r1.get_data(as_text=True)
-        assert "Assigned to" in html1
-        assert "User One" in html1
-
-        r2 = c.get(f"/leads/{lead2.public_id}")
-        assert r2.status_code == 200
-        html2 = r2.get_data(as_text=True)
-        assert "Assigned to" in html2
-        assert "User Two" in html2
+            assert s.get(Lead, lid).owner_id == uid1
 
 
 # ---------------------------------------------------------------------------
-# E. Signup validation
+# E. No public signup; repeated failures lock the account
 # ---------------------------------------------------------------------------
 
-class TestSignup:
-    def test_signup_creates_user_with_role_user(self, client, engine):
-        import sqlalchemy as sa
+class TestNoSignupAndLockout:
+    def test_signup_is_gone(self, client):
+        assert client.get("/signup").status_code == 404
+        assert client.post("/signup", data={"email": "x@x.test"}).status_code == 404
 
-        from leadpilot.db import read_session
-        r = client.post("/signup", data={
-            "name": "New Person", "email": "newperson@x.test",
-            "password": "longpassword1", "confirm": "longpassword1"
-        })
-        assert r.status_code == 302
-        with read_session(engine) as s:
-            u = s.scalar(sa.select(User).where(User.email == "newperson@x.test"))
-        assert u is not None
-        assert u.role == "user"  # self-signup always user
-
-    def test_signup_rejects_short_password(self, client, engine):
-        r = client.post("/signup", data={
-            "name": "X", "email": "short@x.test", "password": "short", "confirm": "short"
-        })
-        assert r.status_code == 400
-        assert b"10" in r.data
-
-    def test_signup_rejects_mismatched_passwords(self, client, engine):
-        r = client.post("/signup", data={
-            "name": "X", "email": "mismatch@x.test",
-            "password": "longpassword1", "confirm": "longpassword2"
-        })
-        assert r.status_code == 400
-        assert b"match" in r.data.lower()
-
-    def test_signup_rejects_duplicate_email(self, client, engine):
-        add_user(engine, email="dup@x.test")
-        r = client.post("/signup", data={
-            "name": "Dup", "email": "dup@x.test",
-            "password": "longpassword1", "confirm": "longpassword1"
-        })
-        assert r.status_code == 400
-        assert b"already" in r.data.lower()
-
-    def test_signup_requires_name(self, client):
-        r = client.post("/signup", data={
-            "name": "", "email": "noname@x.test",
-            "password": "longpassword1", "confirm": "longpassword1"
-        })
-        assert r.status_code == 400
+    def test_five_failures_lock_even_the_right_password(self, client, engine):
+        add_user(engine, email="lock@x.test", role="user")
+        for _ in range(5):
+            assert client.post("/login", data={"email": "lock@x.test", "password": "nope-nope-nope"}).status_code == 401
+        r = client.post("/login", data={"email": "lock@x.test", "password": "correct-horse-1"})
+        assert r.status_code == 429
 
 
 # ---------------------------------------------------------------------------
@@ -463,52 +398,3 @@ class TestAdminSelfProtection:
         })
         # Either 400 (self) or 400 (last admin)
         assert r.status_code == 400
-
-
-# ---------------------------------------------------------------------------
-# K. Chat endpoint security & localhost guard
-# ---------------------------------------------------------------------------
-
-class TestChatEndpointSecurity:
-    def test_empty_model_custom_url_shows_not_configured(self, engine, monkeypatch):
-        from unittest.mock import patch
-
-        from leadpilot.config import Settings
-        s = Settings(
-            app_env="test",
-            database_url=str(engine.url),
-            custom_http_url="http://127.0.0.1:9999/api/chat",
-            custom_http_model="",
-        )
-        app = create_app(s, csrf_enabled=False, engine=engine)
-        c = app.test_client()
-        add_user(engine, email="chat_u1@x.test", role="user", pw="secretpass123")
-        login(c, "chat_u1@x.test", "secretpass123")
-
-        with patch("leadpilot.ai.chat.post_local_http") as mock_post:
-            r = c.post("/chat", data={"question": "What are leads?"})
-            assert r.status_code == 200
-            assert b"No AI model is configured" in r.data
-            mock_post.assert_not_called()
-
-    def test_non_localhost_url_refused_no_outbound_call(self, engine):
-        from unittest.mock import patch
-
-        from leadpilot.config import Settings
-        s = Settings(
-            app_env="test",
-            database_url=str(engine.url),
-            custom_http_url="https://api.external-ai.com/v1/chat/completions",
-            custom_http_model="remote-model-x",
-        )
-        app = create_app(s, csrf_enabled=False, engine=engine)
-        c = app.test_client()
-        add_user(engine, email="chat_u2@x.test", role="user", pw="secretpass123")
-        login(c, "chat_u2@x.test", "secretpass123")
-
-        with patch("leadpilot.ai.chat.post_local_http") as mock_post:
-            r = c.post("/chat", data={"question": "What are leads?"})
-            assert r.status_code == 200
-            assert b"AI endpoint must be localhost" in r.data
-            mock_post.assert_not_called()
-

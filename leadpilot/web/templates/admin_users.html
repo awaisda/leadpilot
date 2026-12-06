@@ -1,69 +1,32 @@
-{% extends "base.html" %}{% block title %}Manage Users — {{ app_name }}{% endblock %}
+{% extends "base.html" %}{% block title %}Team — {{ app_name }}{% endblock %}
 {% block body %}
-<p><a href="{{ url_for('ui.admin_overview') }}">← Back to admin</a></p>
-<h1>Manage Users <span class="badge admin">Admin</span></h1>
-{% if msg %}<p class="ok" role="status">{{ msg }}</p>{% endif %}
-{% if error %}<p class="err" role="alert">{{ error }}</p>{% endif %}
-
-<div class="card card-form">
-  <h2 class="mt-0">Create new user</h2>
-  <form method="post" id="create-user-form">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="action" value="create">
-    <label for="cu-name">Full name</label>
-    <input id="cu-name" name="name" type="text" class="input-max-none" required>
-    <label for="cu-email">Email</label>
-    <input id="cu-email" name="email" type="email" class="input-max-none" required>
-    <label for="cu-pw">Password <small>(min 10 chars)</small></label>
-    <input id="cu-pw" name="password" type="password" class="input-max-none" required minlength="10">
-    <label for="cu-role">Role</label>
-    <select id="cu-role" name="role" class="input-max-none">
-      <option value="user">user</option>
-      <option value="admin">admin</option>
-    </select>
-    <p><button type="submit">Create user</button></p>
-  </form>
+<h1>Team</h1>
+{% if msg %}<p class="alert good" role="status">{{ msg }}</p>{% endif %}{% if error %}<p class="alert bad" role="alert">{{ error }}</p>{% endif %}
+{% set csrf = csrf_token() %}
+<details class="card"><summary>+ Create new user</summary>
+  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="action" value="create">
+    <div class="grid2">
+      <div><label for="cu-name">Full name</label><input id="cu-name" name="name" required></div>
+      <div><label for="cu-email">Email</label><input id="cu-email" name="email" type="email" required></div>
+      <div><label for="cu-pw">Password (10+)</label><input id="cu-pw" name="password" type="password" minlength="10" required autocomplete="new-password"></div>
+      <div><label for="cu-city">City (for auto-assignment)</label><input id="cu-city" name="city"></div>
+      <div><label for="cu-role">Role</label><select id="cu-role" name="role"><option value="user">Installer</option><option value="admin">Admin</option></select></div>
+    </div>
+    <button class="btn">Create user</button></form>
+</details>
+<div class="people">
+{% for u in users %}
+  <article class="card {{ 'off' if not u.active }}">
+    <h2>{{ u.name or u.email }}{% if u.id == current_user.id %} <small>(you)</small>{% endif %}</h2>
+    <p class="muted">{{ u.email }}</p>
+    <p class="row"><span class="badge {{ 'sun' if u.role == 'admin' else 'leaf' }}">{{ 'Admin' if u.role == 'admin' else 'Installer' }}</span><span class="badge">{{ 'Active' if u.active else 'Disabled' }}</span><a href="{{ url_for('ui.admin_user_leads', uid=u.id) }}">View leads</a></p>
+    <form method="post" class="row"><input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="action" value="set_city"><input type="hidden" name="user_id" value="{{ u.id }}"><input name="city" value="{{ u.city or '' }}" placeholder="City" aria-label="City"><button class="btn ghost sm">Save city</button></form>
+    <form method="post" class="row"><input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="action" value="reset_password"><input type="hidden" name="user_id" value="{{ u.id }}"><input name="password" type="password" minlength="10" required placeholder="New password" aria-label="New password" autocomplete="new-password"><button class="btn ghost sm">Reset</button></form>
+    {% if u.id != current_user.id %}<div class="row">
+      <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="action" value="change_role"><input type="hidden" name="user_id" value="{{ u.id }}"><input type="hidden" name="new_role" value="{{ 'user' if u.role == 'admin' else 'admin' }}"><button class="btn ghost sm">Make {{ 'installer' if u.role == 'admin' else 'admin' }}</button></form>
+      <form method="post" {% if u.active %}data-confirm="Disable this account?"{% endif %}><input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="action" value="{{ 'disable' if u.active else 'enable' }}"><input type="hidden" name="user_id" value="{{ u.id }}"><button class="btn sm {{ 'danger' if u.active else 'ghost' }}">{{ 'Disable' if u.active else 'Enable' }}</button></form>
+    </div>{% endif %}
+  </article>
+{% endfor %}
 </div>
-
-<h2>All users</h2>
-<div class="table-wrap"><table>
-  <thead><tr><th>ID</th><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
-  <tbody>
-  {% for u in users %}
-  <tr{% if not u.active %} class="opacity-60"{% endif %}>
-    <td>{{ u.id }}</td>
-    <td>{{ u.email }}{% if u.id == current_user.id %} <em>(you)</em>{% endif %}</td>
-    <td>{{ u.name or '—' }}</td>
-    <td><span class="badge {{ u.role }}">{{ u.role }}</span></td>
-    <td>{% if u.active %}<span class="badge warm">active</span>{% else %}<span class="badge disabled">disabled</span>{% endif %}</td>
-    <td>
-      {% if u.id != current_user.id %}
-      <form method="post" class="inline-form" id="role-form-{{ u.id }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="action" value="change_role">
-        <input type="hidden" name="user_id" value="{{ u.id }}">
-        <select name="new_role" class="select-sm">
-          <option value="user" {% if u.role=='user' %}selected{% endif %}>user</option>
-          <option value="admin" {% if u.role=='admin' %}selected{% endif %}>admin</option>
-        </select>
-        <button type="submit" class="sm secondary">Set role</button>
-      </form>
-      &nbsp;
-      <form method="post" class="inline-form" id="toggle-form-{{ u.id }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="action" value="{{ 'disable' if u.active else 'enable' }}">
-        <input type="hidden" name="user_id" value="{{ u.id }}">
-        <button type="submit" class="sm {% if u.active %}danger{% else %}secondary{% endif %}">
-          {{ 'Disable' if u.active else 'Enable' }}
-        </button>
-      </form>
-      {% else %}
-      <em class="muted-sm">cannot modify yourself</em>
-      {% endif %}
-    </td>
-  </tr>
-  {% else %}<tr><td colspan="6">No users.</td></tr>
-  {% endfor %}
-  </tbody>
-</table></div>
 {% endblock %}

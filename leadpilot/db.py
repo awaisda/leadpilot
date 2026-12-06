@@ -10,15 +10,18 @@ Rules that keep SQLite safe here:
 from __future__ import annotations
 
 import logging
-import shutil
+import secrets
 import sqlite3
 import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
 import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from flask_login import UserMixin
 from sqlalchemy import ForeignKey, Index, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship
@@ -31,6 +34,10 @@ log = logging.getLogger("leadpilot.db")
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def new_tracking_code() -> str:
+    return secrets.token_hex(5).upper()
 
 
 def new_uuid() -> str:
@@ -148,6 +155,7 @@ class User(Base, UserMixin):
     role: Mapped[str] = mapped_column(sa.String(10), default="user")
     name: Mapped[str | None] = mapped_column(sa.String(100))
     active: Mapped[bool] = mapped_column(sa.Boolean, default=True)
+    city: Mapped[str | None] = mapped_column(sa.String(60))  # installers: used for auto-assignment
 
     def is_active(self):  # flask-login hook
         return bool(self.active)
@@ -179,6 +187,9 @@ class Lead(Base):
     contacted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     escalated_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    tracking_code: Mapped[str | None] = mapped_column(sa.String(16), default=new_tracking_code)
+    visit_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    quote_amount: Mapped[int | None]
     __table_args__ = (
         sa.CheckConstraint("status IN ('new','contacted','quoted','won','lost')", name="ck_leads_status"),
         sa.CheckConstraint("analysis_state IN ('pending','done')", name="ck_leads_astate"),
@@ -189,6 +200,9 @@ class Lead(Base):
         Index("ix_leads_list", "status", "label", "created_at"),
         Index("ix_leads_pending", "created_at", sqlite_where=text("analysis_state = 'pending'")),
         Index("ix_leads_owner", "owner_id"),
+        Index("ix_leads_created", "created_at"),
+        Index("ix_leads_phone", "phone_e164"),
+        Index("uq_leads_tracking", "tracking_code", unique=True),
     )
 
 
@@ -324,12 +338,65 @@ class Job(Base):
     )
 
 
+class Notification(Base):
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    text: Mapped[str] = mapped_column(sa.String(200))
+    lead_public_id: Mapped[str | None] = mapped_column(sa.String(36))
+    read_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    __table_args__ = (Index("ix_notifications_user", "user_id", "read_at"),)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    action: Mapped[str] = mapped_column(sa.String(40))
+    detail: Mapped[str] = mapped_column(sa.String(300), default="")  # never put phone numbers here
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 # ---------------------------------------------------------------------------
 # schema creation + migration
 # ---------------------------------------------------------------------------
 
 def create_all(engine: sa.Engine) -> None:
     Base.metadata.create_all(engine)
+
+
+def _alembic_config() -> Config:
+    cfg = Config()
+    cfg.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
+    return cfg
+
+
+def _pending_upgrade(path: str) -> bool:
+    """True when an existing database with data is behind the newest migration."""
+    if not path or not Path(path).exists():
+        return False
+    with closing(sqlite3.connect(path)) as c:
+        tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "leads" not in tables:
+            return False
+        if "alembic_version" not in tables:
+            return True
+        row = c.execute("SELECT version_num FROM alembic_version").fetchone()
+    return row is None or row[0] != ScriptDirectory.from_config(_alembic_config()).get_current_head()
+
+
+def init_db(engine: sa.Engine) -> None:
+    """Create or upgrade the schema. Takes a verified backup first when an upgrade is due."""
+    if _pending_upgrade(engine.url.database):
+        backup_db(engine.url.database)
+    create_all(engine)
+    migrate_schema(engine)  # pre-Alembic databases
+    cfg = _alembic_config()
+    # IMMEDIATE: web and worker start together; the second one waits and then finds nothing to do
+    with engine.connect().execution_options(lp_immediate=True) as conn, conn.begin():
+        cfg.attributes["connection"] = conn
+        command.upgrade(cfg, "head")
 
 
 def migrate_schema(engine: sa.Engine) -> None:
@@ -346,8 +413,6 @@ def migrate_schema(engine: sa.Engine) -> None:
     raw_conn = engine.raw_connection()
     try:
         cur = raw_conn.cursor()
-        backup_db(engine.url.database)
-
         def columns(table: str) -> set[str]:
             return {r[1] for r in cur.execute(f"PRAGMA table_info({table})").fetchall()}
 
@@ -450,14 +515,22 @@ def _rebuild_users_raw(cur) -> None:
 
 
 def backup_db(database_path: str) -> Path | None:
-    """Copy the SQLite file to <file>.bak before migration. Returns backup path or None."""
-    if not database_path:
-        return None
+    """Consistent, integrity-checked copy in <db folder>/backups. Includes data still in the WAL.
+
+    Accepts a file path or a sqlite:/// URL. Never overwrites an older backup.
+    """
+    database_path = (database_path or "").removeprefix("sqlite:///")
     path = Path(database_path)
-    if not path.exists():
+    if not database_path or not path.exists():
         return None
-    backup = path.with_suffix(".bak")
-    shutil.copy2(path, backup)
+    folder = path.parent / "backups"
+    folder.mkdir(exist_ok=True)
+    backup = folder / f"{path.stem}-{utcnow():%Y%m%d_%H%M%S_%f}Z.db"
+    with closing(sqlite3.connect(path)) as src, closing(sqlite3.connect(backup)) as dst:
+        src.backup(dst)
+        result = dst.execute("PRAGMA integrity_check").fetchone()[0]
+    if result != "ok":
+        raise RuntimeError(f"backup {backup} failed integrity check: {result}")
     log.info("DB backup created: %s", backup)
     return backup
 

@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Track your order — {{ app_name }}{% endblock %}
+{% block body %}
+<h1>Track your order</h1>
+{% if error %}<p class="alert bad" role="alert">{{ error }}</p>{% endif %}
+<form class="card" method="post">
+  <label for="code">Tracking code</label><input id="code" name="code" required maxlength="16" value="{{ code }}" autocomplete="off">
+  <label for="phone4">Last 4 digits of your phone</label><input id="phone4" name="phone4" required inputmode="numeric" maxlength="4" pattern="\d{4}">
+  <button class="btn">Check status</button>
+</form>
+{% if result %}
+<div class="card">
+  <h2>{{ result.name }}{% if result.city %} · {{ result.city }}{% endif %}</h2>
+  <p class="muted">Received {{ result.created_at|pkt }}</p>
+  <ol class="track">{% for s in stages %}<li class="{{ 'done' if loop.index0 < result.stage else ('now' if loop.index0 == result.stage else '') }}" {% if loop.index0 == result.stage %}aria-current="step"{% endif %}>{{ s }}</li>{% endfor %}</ol>
+  {% if result.visit_at %}<p>Site visit: <b>{{ result.visit_at|pkt }}</b></p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

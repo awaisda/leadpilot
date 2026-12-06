@@ -5,12 +5,15 @@ import json
 import logging
 import os
 import signal
+import smtplib
 import time
 import uuid
+from datetime import timedelta
 
 import httpx
 import sqlalchemy as sa
 
+from .. import mail
 from ..ai.base import ExtractionContext
 from ..ai.chain import build_adapters, run_chain
 from ..ai.fallback import RulesExtractor
@@ -19,6 +22,7 @@ from ..config import Settings
 from ..db import (
     Activity,
     AppSetting,
+    Job,
     Lead,
     LeadAnalysis,
     LeadScore,
@@ -27,6 +31,7 @@ from ..db import (
     utcnow,
     write_session,
 )
+from ..leads.assign import notify
 from ..schemas import SCHEMA_VERSION
 from ..scoring.features import build_features
 from ..scoring.model import load_scorer, score_lead
@@ -128,8 +133,11 @@ class Worker:
                            payload={"source": res.source, "label": sc.label, "score": sc.score}))
             s.add(WebhookEvent(event_id=str(uuid.uuid4()), direction="out", type="lead.analyzed",
                                lead_id=job["lead_id"], status="pending", attempts=0, next_attempt_at=time.time()))
+            if sc.label == "hot":
+                lead = s.get(Lead, job["lead_id"])
+                notify(s, lead.owner_id, f"Hot lead: {lead.name} (score {sc.score})", lead)
             s.execute(sa.text("UPDATE jobs SET state='done', locked_until=NULL WHERE id=:i"), {"i": job["id"]})
-        
+
         # Index for semantic search
         from ..search import index_lead
         index_lead(self.engine, job["lead_id"])
@@ -192,7 +200,41 @@ class Worker:
         log.info("event %s -> %s (http %s)", ev["event_id"][:8], status, http_status)
         return True
 
+    # ---- built-in automation (works even when n8n is not running) --------------------------
+    def housekeeping(self) -> None:
+        """Heartbeat for the admin page, and one in-app alert per hot lead nobody contacted in time."""
+        sla = int(app_settings(self.engine, self.s)["sla_minutes"])
+        now = utcnow()
+        with write_session(self.engine) as s:
+            s.merge(AppSetting(key="worker_heartbeat", value={"v": now.isoformat()}))
+            # a lead left "pending" with no job would never be analysed
+            for lead_id in s.scalars(sa.select(Lead.id).where(
+                    Lead.analysis_state == "pending", ~sa.exists().where(Job.lead_id == Lead.id))).all():
+                s.add(Job(kind="analyze", lead_id=lead_id, state="queued", run_after=0.0))
+            late = s.scalars(sa.select(Lead).where(
+                Lead.label == "hot", Lead.status == "new", Lead.created_at <= now - timedelta(minutes=sla),
+                ~sa.exists().where(Activity.lead_id == Lead.id, Activity.type == "sla_alert"))).all()
+            for lead in late:
+                notify(s, None, f"SLA missed: hot lead {lead.name} not contacted", lead)
+                if lead.owner_id:
+                    notify(s, lead.owner_id, f"Call now: {lead.name} is waiting", lead)
+                s.add(Activity(lead_id=lead.id, type="sla_alert", actor="system", payload={}))
+
+    def send_mail(self) -> None:
+        if not mail.configured(self.s) or time.monotonic() < getattr(self, "_mail_after", 0):
+            return
+        try:
+            mail.send_due(self.engine, self.s, app_settings(self.engine, self.s)["owner_email"] or self.s.smtp_user)
+        except (OSError, smtplib.SMTPException) as e:
+            # wait before retrying so a wrong password does not get the account locked
+            self._mail_after = time.monotonic() + 600
+            log.warning("email failed: %s", type(e).__name__)
+
     def tick(self) -> bool:
+        if time.monotonic() >= getattr(self, "_next_chores", 0):
+            self._next_chores = time.monotonic() + 30
+            self.housekeeping()
+            self.send_mail()
         did = self.process_one_job()
         did = self.deliver_one_event() or did
         return did

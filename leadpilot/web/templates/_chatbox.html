@@ -1,0 +1,13 @@
+<div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-label="Conversation">
+  {% for m in history %}<div class="msg-row {{ m.role }}"><div class="bubble" dir="auto">{{ m.content }}</div></div>
+  {% else %}<p class="chat-empty">Assalam-o-alaikum! Leads ke bare mein English, Urdu ya Roman Urdu mein poochein.</p>{% endfor %}
+</div>
+<div class="chips">
+  {% for q in ('Hot leads dikhao', 'Kitni leads hain?', 'Lahore ki leads', 'Highest score lead', 'Uncontacted leads') %}<button type="button" class="chip" data-ask>{{ q }}</button>{% endfor %}
+</div>
+<form class="chat-form" data-chat-form data-endpoint="{{ url_for('ui.chat_api') }}">
+  <label class="sr" for="question">Your question</label>
+  <textarea id="question" name="question" rows="1" maxlength="2000" required dir="auto" placeholder="Apna sawal likhein..." data-chat-input></textarea>
+  <button class="btn" type="submit" data-chat-submit>Send</button>
+</form>
+<p class="chat-status" id="chat-status" role="status"></p>

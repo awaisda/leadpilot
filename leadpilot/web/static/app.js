@@ -1,222 +1,275 @@
+/* LeadPilot UI. No inline code; all server text goes in through textContent. */
+document.documentElement.classList.add('js');
+
 document.addEventListener('DOMContentLoaded', () => {
-  const hDash = document.getElementById('chat-history-dash');
-  if (hDash) hDash.scrollTop = hDash.scrollHeight;
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const hChat = document.getElementById('chat-history');
-  if (hChat) hChat.scrollTop = hChat.scrollHeight;
-
-  const root = document.documentElement;
-  const toggle = document.querySelector('[data-theme-toggle]');
-  const label = document.querySelector('[data-theme-label]');
-  const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-  function currentTheme() {
-    const explicit = root.getAttribute('data-theme');
-    if (explicit === 'dark' || explicit === 'light') return explicit;
-    return systemDark ? 'dark' : 'light';
+  /* theme + navigation + confirm */
+  $$('[data-theme-toggle]').forEach((btn) => btn.addEventListener('click', () => {
+    const root = document.documentElement;
+    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    try { localStorage.setItem('lp-theme', root.dataset.theme); } catch (err) { /* storage blocked */ }
+  }));
+  const menu = $('[data-menu]');
+  const side = $('#sidebar');
+  if (menu && side) {
+    menu.addEventListener('click', (e) => {
+      e.stopPropagation();
+      menu.setAttribute('aria-expanded', String(side.classList.toggle('open')));
+    });
+    document.addEventListener('click', (e) => { if (!side.contains(e.target)) side.classList.remove('open'); });
   }
+  $$('form[data-confirm]').forEach((f) => f.addEventListener('submit', (e) => {
+    if (!window.confirm(f.dataset.confirm)) e.preventDefault();
+  }));
 
-  function renderTheme() {
-    if (!label) return;
-    label.textContent = currentTheme() === 'dark' ? 'Light' : 'Dark';
-  }
-
-  if (toggle) {
-    renderTheme();
-    toggle.addEventListener('click', () => {
-      const next = currentTheme() === 'dark' ? 'light' : 'dark';
-      root.setAttribute('data-theme', next);
-      try {
-        localStorage.setItem('lp-theme', next);
-      } catch (err) {
-        /* ignore blocked storage */
-      }
-      renderTheme();
+  /* counters and scroll reveal */
+  if (!calm) {
+    $$('[data-count]').forEach((el) => {
+      const end = Number(el.dataset.count) || 0;
+      const start = performance.now();
+      const step = (now) => {
+        const t = Math.min(1, (now - start) / 700);
+        el.textContent = Math.round(end * t);
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
     });
   }
+  const seen = new IntersectionObserver((entries) => entries.forEach((en) => {
+    if (en.isIntersecting) { en.target.classList.add('in'); seen.unobserve(en.target); }
+  }));
+  $$('.reveal').forEach((el) => seen.observe(el));
 
-  const menu = document.querySelector('[data-menu-toggle]');
-  const sidebar = document.getElementById('sidebar');
-  if (menu && sidebar) {
-    menu.addEventListener('click', () => {
-      const open = sidebar.classList.toggle('is-open');
-      menu.setAttribute('aria-expanded', open ? 'true' : 'false');
+  /* order wizard: without JavaScript every step is simply visible */
+  const wizard = $('[data-wizard]');
+  if (wizard) {
+    const steps = $$('[data-step]', wizard);
+    const bars = $$('.progress span', wizard);
+    const back = $('[data-back]', wizard);
+    const next = $('[data-next]', wizard);
+    const send = $('[data-send]', wizard);
+    let at = 0;
+    const show = () => {
+      steps.forEach((s, i) => { s.hidden = i !== at; });
+      bars.forEach((b, i) => b.classList.toggle('on', i <= at));
+      back.hidden = at === 0;
+      next.hidden = at === steps.length - 1;
+      send.hidden = at !== steps.length - 1;
+    };
+    const valid = () => $$('input, textarea, select', steps[at]).every((f) => f.reportValidity());
+    next.addEventListener('click', () => { if (valid()) { at += 1; show(); } });
+    back.addEventListener('click', () => { at -= 1; show(); });
+    wizard.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.tagName === 'INPUT' && at < steps.length - 1) { e.preventDefault(); next.click(); }
     });
+    wizard.addEventListener('submit', () => { setTimeout(() => { send.disabled = true; send.textContent = 'Sending…'; }, 10); });
+    const bill = $('[data-bill]', wizard);
+    const estimate = $('[data-estimate]', wizard);
+    const update = () => {
+      const kw = bill.selectedOptions[0].dataset.kw;
+      estimate.hidden = !kw;
+      if (kw) $('b', estimate).textContent = kw;
+    };
+    bill.addEventListener('change', update);
+    update();
+    show();
   }
 
-  const form = document.querySelector('[data-chat-form]');
-  const history = document.getElementById('chat-history');
-  if (!form || !history) return;
+  /* pipeline drag and drop: a drop presses the card's own (CSRF-protected) button */
+  let dragged = null;
+  $$('.lead-card[draggable="true"]').forEach((card) => {
+    card.addEventListener('dragstart', (e) => {
+      dragged = card;
+      card.classList.add('dragging');
+      e.dataTransfer.setData('text/plain', 'lead');
+      $$('.col').forEach((c) => c.classList.toggle('nodrop', !card.dataset.moves.split(' ').includes(c.dataset.col)));
+    });
+    card.addEventListener('dragend', () => {
+      card.classList.remove('dragging');
+      $$('.col').forEach((c) => c.classList.remove('nodrop', 'drop'));
+      dragged = null;
+    });
+  });
+  $$('.col').forEach((col) => {
+    const allowed = () => dragged && dragged.dataset.moves.split(' ').includes(col.dataset.col);
+    col.addEventListener('dragover', (e) => { if (allowed()) { e.preventDefault(); col.classList.add('drop'); } });
+    col.addEventListener('dragleave', () => col.classList.remove('drop'));
+    col.addEventListener('drop', (e) => {
+      if (!allowed()) return;
+      e.preventDefault();
+      $(`button[data-to="${col.dataset.col}"]`, dragged).click();
+    });
+  });
 
-  const input = form.querySelector('[data-chat-input]');
-  const submit = form.querySelector('[data-chat-submit]');
-  const statusLine = document.getElementById('chat-status');
-  const emptyState = document.getElementById('chat-empty');
-  const csrf = form.querySelector('input[name="csrf_token"]');
+  /* assistant: floating panel */
+  const panel = $('#bot-panel');
+  const fab = $('[data-bot-open]');
+  if (panel && fab) {
+    const toggle = (open) => {
+      panel.hidden = !open;
+      fab.setAttribute('aria-expanded', String(open));
+      if (open) $('[data-chat-input]', panel).focus(); else fab.focus();
+    };
+    fab.addEventListener('click', () => toggle(panel.hidden));
+    $('[data-bot-close]', panel).addEventListener('click', () => toggle(false));
+    panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
+  }
+
+  /* assistant: conversation */
+  const form = $('[data-chat-form]');
+  const log = $('#chat-log');
+  if (!form || !log) return;
+  const input = $('[data-chat-input]', form);
+  const submit = $('[data-chat-submit]', form);
+  const status = $('#chat-status');
+  const faces = $$('.bot-avatar, .fab');
+  const csrf = $('meta[name="csrf"]').content;
   let inFlight = false;
 
-  if (!input || !submit) return;
+  const make = (tag, className, text) => {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = text;
+    return el;
+  };
+  const bottom = () => { log.scrollTop = log.scrollHeight; };
 
-  function setStatus(message, isError) {
-    if (!statusLine) return;
-    statusLine.textContent = message || '';
-    statusLine.classList.toggle('is-error', Boolean(isError));
+  function message(role, text) {
+    const empty = $('.chat-empty', log);
+    if (empty) empty.remove();
+    const row = make('div', `msg-row ${role}`);
+    const bubble = make('div', 'bubble', text);
+    bubble.dir = 'auto';
+    row.appendChild(bubble);
+    log.appendChild(row);
+    bottom();
+    return row;
   }
 
-  function setPending(pending) {
-    inFlight = pending;
-    form.setAttribute('aria-busy', pending ? 'true' : 'false');
-    submit.disabled = pending;
-    submit.textContent = pending ? 'Sending…' : 'Send';
-    input.readOnly = pending;
+  function leadLink(item) {
+    const a = make('a', '', item.name);
+    a.href = `/leads/${encodeURIComponent(item.public_id)}`;
+    return a;
   }
 
-  function scrollToBottom() {
-    history.scrollTop = history.scrollHeight;
+  function line(left, sub, right) {
+    const li = make('li');
+    const span = make('span');
+    span.appendChild(left);
+    if (sub) span.appendChild(make('small', '', sub));
+    li.appendChild(span);
+    if (right) li.appendChild(right);
+    return li;
   }
 
-  function addMessage(role, text, options) {
-    const opts = options || {};
-    const wrapper = document.createElement('div');
-    wrapper.className = 'chat-msg ' + role;
-    if (opts.className) wrapper.classList.add(opts.className);
-    wrapper.setAttribute('data-chat-message', '');
+  function meter(label, value, max) {
+    const li = make('li');
+    li.appendChild(make('span', '', `${label}: ${value}`));
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'meter');
+    [['', 100], ['fill', max ? (value / max) * 100 : 0]].forEach(([cls, width]) => {
+      const rect = document.createElementNS(ns, 'rect');
+      rect.setAttribute('class', cls);
+      rect.setAttribute('width', `${width}%`);
+      rect.setAttribute('height', '8');
+      rect.setAttribute('rx', '4');
+      svg.appendChild(rect);
+    });
+    li.appendChild(svg);
+    return li;
+  }
 
-    const body = document.createElement('div');
-    body.className = 'chat-msg-body';
-    body.textContent = text;
-    wrapper.appendChild(body);
-
-    if (opts.meta) {
-      const meta = document.createElement('div');
-      meta.className = 'chat-msg-meta';
-      meta.textContent = opts.meta;
-      wrapper.appendChild(meta);
+  function card(data) {
+    const box = make('div', 'chat-card');
+    const list = make('ul', 'list');
+    if (data.type === 'leads') {
+      data.items.forEach((i) => list.appendChild(line(leadLink(i), `${i.city || '-'} · ${i.status}`,
+        i.label ? make('span', `badge ${i.label}`, `${i.label} ${i.score}`) : null)));
+    } else if (data.type === 'stats') {
+      Object.entries(data.by_label).forEach(([k, v]) => list.appendChild(meter(k, v, data.total)));
+      Object.entries(data.by_status).forEach(([k, v]) => list.appendChild(meter(k, v, data.total)));
+    } else if (data.type === 'lead') {
+      const d = data.lead;
+      const owner = d.owner ? (d.owner.name || d.owner.email) : 'Open pool';
+      list.appendChild(line(leadLink(d), `${d.city || '-'} · ${d.status}`,
+        d.label ? make('span', `badge ${d.label}`, `${d.label} ${d.score}`) : null));
+      [`Phone: ${d.phone}`, `Installer: ${owner}`, `Message: ${d.message}`].forEach((t) => list.appendChild(make('li', '', t)));
+      ((d.score_detail && d.score_detail.factors) || []).forEach((f) => list.appendChild(make('li', '', f)));
+    } else if (data.type === 'timeline') {
+      data.items.forEach((a) => list.appendChild(line(make('span', '', a.text), new Date(a.at).toLocaleString())));
+    } else if (data.type === 'status') {
+      const d = data.data;
+      list.appendChild(make('li', '', `Pending analysis: ${d.pending_analysis}`));
+      Object.entries(d.jobs).forEach(([k, v]) => list.appendChild(make('li', '', `Jobs ${k}: ${v}`)));
+      Object.entries(d.outbox || {}).forEach(([k, v]) => list.appendChild(make('li', '', `Events ${k}: ${v}`)));
     }
-
-    if (emptyState && emptyState.parentNode) emptyState.remove();
-    history.appendChild(wrapper);
-    scrollToBottom();
-    return wrapper;
+    box.appendChild(list);
+    return box;
   }
 
-  function metaLabel(meta, sources) {
-    const bits = [];
-    if (meta.source === 'live_database') bits.push('Live database');
-    else if (meta.source === 'verified_repository') bits.push('Verified project source');
-    else if (meta.source === 'mixed') bits.push('Live database + verified source');
-    else if (meta.source === 'local_model') bits.push('Local AI');
-    if (meta.used_model && meta.source !== 'local_model') bits.push('AI explanation');
-    if (sources.length) bits.push('Sources: ' + sources.slice(0, 3).join(', '));
-    return bits.join(' · ');
-  }
+  const setPending = (pending) => {
+    inFlight = pending;
+    submit.disabled = pending;
+    input.readOnly = pending;
+    faces.forEach((f) => f.classList.toggle('thinking', pending));
+  };
 
-  async function sendQuestion(question) {
-    const userBubble = addMessage('user', question);
+  async function ask(question) {
+    const mine = message('user', question);
     input.value = '';
-    setStatus('');
-    const typing = addMessage('assistant', 'Thinking…', { className: 'typing' });
+    status.textContent = '';
+    const typing = message('assistant', '');
+    const dots = make('span', 'dots');
+    for (let i = 0; i < 3; i += 1) dots.appendChild(make('i'));
+    $('.bubble', typing).appendChild(dots);
     setPending(true);
-
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 100000);
-
+    const timer = setTimeout(() => controller.abort(), 45000);
     try {
-      const headers = {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      };
-      if (csrf && csrf.value) headers['X-CSRFToken'] = csrf.value;
-
-      const response = await fetch(form.dataset.endpoint || '/api/chat', {
+      const response = await fetch(form.dataset.endpoint, {
         method: 'POST',
-        headers: headers,
         credentials: 'same-origin',
-        body: JSON.stringify({ question: question }),
-        signal: controller.signal
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify({ question }),
+        signal: controller.signal,
       });
-
-      const contentType = response.headers.get('content-type') || '';
-      let data = null;
-      if (contentType.indexOf('application/json') !== -1) {
-        try {
-          data = await response.json();
-        } catch (err) {
-          data = null;
-        }
-      }
-
-      if (response.status === 401) {
-        throw new Error('Your session expired. Refresh the page and sign in again.');
-      }
-      if (response.status === 429) {
-        throw new Error('Too many questions. Wait a minute and try again.');
-      }
-      if (!response.ok) {
-        const detail = data && (data.error || data.answer);
-        throw new Error(detail || ('The assistant request failed (' + response.status + ').'));
-      }
-      if (!data || typeof data.answer !== 'string' || !data.answer.trim()) {
-        throw new Error('The server returned an unexpected response. Please try again.');
-      }
-
+      if (response.status === 429) throw new Error('Bohat zyada sawal. Aik minute baad koshish karein.');
+      if (response.status === 401) throw new Error('Session khatam ho gaya. Page refresh karke sign in karein.');
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error || 'Assistant jawab nahi de saka.');
       typing.remove();
-      const sources = Array.isArray(data.sources) ? data.sources : [];
-      const metaText = metaLabel(data.meta || {}, sources);
-      addMessage('assistant', data.answer, {
-        className: data.ok === false ? 'unavailable' : '',
-        meta: metaText
-      });
-      if (data.ok === false) {
-        setStatus(
-          data.error_code === 'model_not_configured'
-            ? 'The local model is not configured; this answer uses verified data only.'
-            : 'The assistant could not fully complete that answer.',
-          true
-        );
-      }
+      const row = message('assistant', data.text);
+      data.cards.forEach((c) => row.appendChild(card(c)));
+      status.textContent = data.note || (data.mode === 'ai' ? 'AI mode' : 'Offline mode');
     } catch (error) {
-      if (typing.parentNode) typing.remove();
-      if (userBubble.parentNode) userBubble.remove();
+      typing.remove();
+      mine.remove();
       input.value = question;
-      let message = 'Could not reach the assistant. Check your connection and try again.';
-      if (error && error.name === 'AbortError') {
-        message = 'The assistant took too long to respond. Your question was not sent. Try again.';
-      } else if (error && error.message) {
-        message = error.message;
-      }
-      setStatus(message, true);
-      addMessage('assistant', message, { className: 'unavailable' });
+      status.textContent = error.name === 'AbortError' ? 'Jawab mein bohat der lag gayi.' : error.message;
     } finally {
-      clearTimeout(timeout);
+      clearTimeout(timer);
       setPending(false);
-      scrollToBottom();
+      bottom();
       input.focus();
     }
   }
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (inFlight) return;
     const question = input.value.trim();
-    if (!question) {
-      setStatus('Type a question first.', true);
-      input.focus();
-      return;
-    }
-    sendQuestion(question);
+    if (question && !inFlight) ask(question);
   });
-
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      if (inFlight) return;
-      if (typeof form.requestSubmit === 'function') form.requestSubmit();
-      else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      form.requestSubmit();
     }
   });
-
-  input.addEventListener('input', () => {
-    if (statusLine && statusLine.textContent) setStatus('');
-  });
+  $$('[data-ask]').forEach((chip) => chip.addEventListener('click', () => { if (!inFlight) ask(chip.textContent); }));
+  bottom();
 });

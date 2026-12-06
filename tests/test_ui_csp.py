@@ -26,6 +26,9 @@ PAGES = (
     "/settings",
     "/automation",
     "/apply",
+    "/pipeline",
+    "/account",
+    "/notifications",
 )
 
 
@@ -53,7 +56,7 @@ def test_lead_detail_has_no_inline_code(admin_client, engine):
 
 
 def test_public_pages_have_no_inline_code(client):
-    for path in ("/", "/apply", "/login", "/signup"):
+    for path in ("/", "/apply", "/login", "/track"):
         r = client.get(path)
         assert r.status_code == 200, path
         _clean(r.get_data(as_text=True))

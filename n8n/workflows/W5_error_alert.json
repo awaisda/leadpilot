@@ -1,0 +1,57 @@
+{
+  "name": "LeadPilot W5 error alert",
+  "nodes": [
+    {
+      "id": "f847ca2e-88a2-52b8-8345-f474aaeb4fe5",
+      "name": "On error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8c28a96e-a352-573f-90c8-445a8c7a803f",
+      "name": "Email maintainer",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "leadpilot@localhost",
+        "toEmail": "owner@localhost",
+        "subject": "=LeadPilot workflow failed: {{ $json.workflow.name }}",
+        "emailFormat": "text",
+        "text": "=Node: {{ $json.execution.lastNodeExecuted }}\n{{ $json.execution.error.message }}",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "name": "mailpit"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On error": {
+      "main": [
+        [
+          {
+            "node": "Email maintainer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Karachi",
+    "executionOrder": "v1"
+  }
+}

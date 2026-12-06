@@ -14,7 +14,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import Settings
-from .db import User, create_all, make_engine, migrate_schema, read_session
+from .db import User, init_db, make_engine, read_session
 
 csrf = CSRFProtect()
 login_manager = LoginManager()
@@ -44,8 +44,7 @@ def create_app(settings: Settings | None = None, *, csrf_enabled: bool = True, e
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1)  # type: ignore[method-assign]
 
     engine = engine or make_engine(settings.database_url)
-    create_all(engine)
-    migrate_schema(engine)  # idempotent: adds new columns / migrates roles
+    init_db(engine)  # idempotent; backs up before any pending upgrade
 
     app.extensions["lp"] = SimpleNamespace(settings=settings, engine=engine)
 

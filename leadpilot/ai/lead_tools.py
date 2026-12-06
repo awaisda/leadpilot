@@ -25,6 +25,7 @@ from ..db import (
     read_session,
     utcnow,
 )
+from ..leads.access import visible
 from ..leads.state import allowed_next
 from ..phone import InvalidPhone, normalize_phone
 
@@ -39,10 +40,7 @@ def _iso(value: datetime | None) -> str | None:
 
 
 def _scope(user: Any) -> list:
-    uid = getattr(user, "id", None)
-    if uid is None and getattr(user, "role", "") != "admin":
-        return [sa.false()]
-    return []
+    return list(visible(user))
 
 
 def _candidate(lead: Lead) -> dict:

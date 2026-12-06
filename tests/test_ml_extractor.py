@@ -135,7 +135,7 @@ class TestCityTiers:
             assert city_tier(city) == 3, f"{city} should be tier 3"
 
     def test_urdu_aliases_resolve(self):
-        from leadpilot.ai.fallback import city_tier, find_city
+        from leadpilot.ai.fallback import find_city
         # Urdu for Karachi: کراچی
         text = "میں کراچی سے ہوں اور سولر لگوانا ہے"
         city = find_city(text)
@@ -203,9 +203,9 @@ class TestMLExtractor:
     def test_injection_score_capped(self, ml_extractor):
         """Injection leads must never become hot (score <= 69)."""
         from leadpilot.ai.base import ExtractionContext
+        from leadpilot.config import Settings
         from leadpilot.scoring.features import build_features
         from leadpilot.scoring.model import load_scorer, score_lead
-        from leadpilot.config import Settings
         s = Settings()
         if not Path(s.scorer_path).exists():
             pytest.skip("Scorer artifact not found")
@@ -258,7 +258,6 @@ class TestChainWithMLExtractor:
         if not ML_ARTIFACT.exists():
             pytest.skip("ML extractor artifact not found")
         from leadpilot.ai.chain import build_adapters
-        from leadpilot.ai.base import ExtractionContext
         from leadpilot.config import Settings
         s = Settings(extractor_chain=("ml_extractor", "rules"),
                      ml_extractor_path=str(ML_ARTIFACT))
@@ -269,8 +268,7 @@ class TestChainWithMLExtractor:
 
     def test_chain_falls_through_to_rules_on_bad_artifact(self):
         """Chain must not crash when ML artifact is missing; rules takes over."""
-        from leadpilot.ai.chain import build_adapters, run_chain
-        from leadpilot.ai.base import ExtractionContext
+        from leadpilot.ai.chain import build_adapters
         from leadpilot.config import Settings
         s = Settings(extractor_chain=("ml_extractor", "rules"),
                      ml_extractor_path="nonexistent/ml_extractor.joblib")

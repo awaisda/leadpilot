@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>403 Forbidden — {{ app_name if app_name is defined else 'LeadPilot' }}</title>
+<title>403 Forbidden — LeadPilot</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
-<body>
-<main class="error-page">
-  <h1 class="error-code">403</h1>
-  <p class="error-lede">You don't have permission to view this page.</p>
-  <a href="/" class="btn error-action">Go home</a>
+<body class="guest">
+<main class="content narrow center">
+  <h1>403</h1>
+  <p>You don't have permission to do this.</p>
+  <a class="btn" href="/">Go home</a>
 </main>
 </body>
 </html>

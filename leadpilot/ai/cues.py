@@ -25,12 +25,12 @@ URGENCY = {
     "immediate": (
         "urgent", "urgently", "asap", "immediately", "right away", "right now",
         "call me now", "call now", "today", "aaj hi", "aaj", "jaldi", "jldi", "jaldee",
-        "fori", "foran", "abhi", "ابھی", "جلدی", "فوری", "فوراً", "آج", "آج ہی",
+        "fori", "foran", "abhi", "this week", "is hafte", "is haftay", "اس ہفتے", "ابھی", "جلدی", "فوری", "فوراً", "آج", "آج ہی",
         "ابھی چاہیے",
     ),
     "within_month": (
         "this month", "next month", "within a month", "within month", "is mahine",
-        "is maheenay", "agle mahine", "agle maheenay", "next week", "is hafte",
+        "is maheenay", "agle mahine", "agle maheenay", "next week",
         "اس ماہ", "اس مہینے", "اگلے مہینے", "اگلے ماہ", "اگلے ہفتے",
     ),
 }

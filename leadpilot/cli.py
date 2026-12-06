@@ -47,10 +47,9 @@ def _settings() -> Settings:
 
 
 def _engine(s: Settings):
-    from .db import create_all, make_engine, migrate_schema
+    from .db import init_db, make_engine
     e = make_engine(s.database_url)
-    create_all(e)
-    migrate_schema(e)
+    init_db(e)
     return e
 
 
@@ -61,12 +60,10 @@ def _engine(s: Settings):
 def cmd_init(a) -> int:
     from sqlalchemy import select
 
-    from .db import User, backup_db, read_session, write_session
+    from .db import User, read_session, write_session
     from .scoring.model import train_and_save
     s = _settings()
     Path("data").mkdir(exist_ok=True)
-    # Back up DB before migration
-    backup_db(s.database_url)
     e = _engine(s)
     if not s.custom_scorer_path and not Path(s.scorer_path).exists():
         m = train_and_save(s.scorer_path)
@@ -83,6 +80,28 @@ def cmd_init(a) -> int:
         print(f"created admin {email}")
     print("ready. Start with: python -m leadpilot up")
     return 0
+
+
+def cmd_send_test_email(_a) -> int:
+    from . import mail
+    s = _settings()
+    if not mail.configured(s):
+        print("Set SMTP_USER and SMTP_PASSWORD in .env first.")
+        return 1
+    try:
+        mail.send(s, s.smtp_user, "LeadPilot test", "Email from LeadPilot works.")
+    except Exception as e:  # show the user the server's reason
+        print(f"Failed: {type(e).__name__}: {e}")
+        return 1
+    print(f"Sent to {s.smtp_user}. Check the inbox.")
+    return 0
+
+
+def cmd_backup(_a) -> int:
+    from .db import backup_db
+    path = backup_db(_settings().database_url)
+    print(f"backup saved: {path}" if path else "no database to back up")
+    return 0 if path else 1
 
 
 def cmd_seed_user(a) -> int:
@@ -412,7 +431,8 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(fn=cmd_seed_user)
     for n, f in (("train", cmd_train), ("web", cmd_web), ("worker", cmd_worker), ("up", cmd_up), ("test", cmd_test),
                  ("eval-scoring", cmd_eval_scoring), ("check-env", cmd_check_env), ("export-n8n", cmd_export_n8n),
-                 ("dataset-stats", cmd_dataset_stats), ("reindex", cmd_reindex)):
+                 ("dataset-stats", cmd_dataset_stats), ("reindex", cmd_reindex), ("backup", cmd_backup),
+                 ("send-test-email", cmd_send_test_email)):
         sub.add_parser(n).set_defaults(fn=f)
     p = sub.add_parser("train-ml-extractor", help="Train the ML text extractor on the real JSONL dataset")
     p.add_argument("--dataset-dir", dest="dataset_dir", default=None)

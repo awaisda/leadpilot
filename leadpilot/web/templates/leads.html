@@ -1,80 +1,41 @@
 {% extends "base.html" %}{% block title %}Leads — {{ app_name }}{% endblock %}
 {% block body %}
-<h1>
-  {% if request.args.get('owner') == 'me' %}
-    My Leads
-  {% elif request.args.get('owner') == 'unassigned' %}
-    Unassigned Leads
-  {% else %}
-    All Leads
-  {% endif %}
-  {% if request.args.get('submitted') %}<span class="badge warm badge-sm">Lead submitted!</span>{% endif %}
-</h1>
-
-<nav class="tabs" aria-label="Lead ownership views">
-  <a class="tab-link {% if not args.get('owner') %}active{% endif %}" href="{{ url_for('ui.leads', **dict(qargs_no_owner)) }}">
-    All Leads <span class="tab-count">{{ counts.all }}</span>
-  </a>
-  <a class="tab-link {% if args.get('owner') == 'me' %}active{% endif %}" href="{{ url_for('ui.leads', owner='me', **dict(qargs_no_owner)) }}">
-    My Leads <span class="tab-count">{{ counts.me }}</span>
-  </a>
-  <a class="tab-link {% if args.get('owner') == 'unassigned' %}active{% endif %}" href="{{ url_for('ui.leads', owner='unassigned', **dict(qargs_no_owner)) }}">
-    Unassigned <span class="tab-count">{{ counts.unassigned }}</span>
-  </a>
+<div class="page-head"><h1>Leads</h1><a class="btn ghost" href="{{ url_for('ui.leads_export', **qargs) }}">Export CSV</a></div>
+{% if request.args.get('submitted') %}<p class="alert good" role="status">Lead submitted.</p>{% endif %}
+<nav class="tabs" aria-label="Lead views">
+  <a class="{{ 'on' if not args.get('owner') }}" href="{{ url_for('ui.leads', **qargs_no_owner) }}">All <b>{{ counts.all }}</b></a>
+  <a class="{{ 'on' if args.get('owner') == 'me' }}" href="{{ url_for('ui.leads', owner='me', **qargs_no_owner) }}">Mine <b>{{ counts.me }}</b></a>
+  <a class="{{ 'on' if args.get('owner') == 'unassigned' }}" href="{{ url_for('ui.leads', owner='unassigned', **qargs_no_owner) }}">Pool <b>{{ counts.unassigned }}</b></a>
 </nav>
-
-{# ── Quick submit form (for logged-in users) ── #}
-<details class="card card-form" {% if submit_errors %}open{% endif %}>
-  <summary class="summary-toggle">+ Submit a new lead</summary>
-  <form method="post" class="form-stack">
+<details class="card" {% if submit_errors %}open{% endif %}>
+  <summary>+ Add a lead by hand</summary>
+  <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% for f, m in (submit_errors or {}).items() %}<p class="err">{{ m }}</p>{% endfor %}
-    <div class="grid-2">
-      <div>
-        <label for="sl-name">Name</label>
-        <input id="sl-name" name="name" required value="{{ submit_form.get('name','') }}">
-      </div>
-      <div>
-        <label for="sl-phone">Phone</label>
-        <input id="sl-phone" name="phone" required value="{{ submit_form.get('phone','') }}">
-      </div>
-      <div>
-        <label for="sl-city">City</label>
-        <input id="sl-city" name="city" value="{{ submit_form.get('city','') }}">
-      </div>
-      <div>
-        <label for="sl-bill">Bill band</label>
-        <select id="sl-bill" name="bill_band">
-          <option value="">— select —</option>
-          {% for v in ('under_10k','10_20k','20_40k','40_80k','over_80k') %}
-          <option value="{{ v }}" {% if submit_form.get('bill_band')==v %}selected{% endif %}>{{ v|words }}</option>
-          {% endfor %}
-        </select>
-      </div>
+    {% for f, m in submit_errors.items() %}<p class="alert bad">{{ f|words }}: {{ m }}</p>{% endfor %}
+    <div class="grid2">
+      <div><label for="sl-name">Name</label><input id="sl-name" name="name" required value="{{ submit_form.get('name','') }}"></div>
+      <div><label for="sl-phone">Phone</label><input id="sl-phone" name="phone" required value="{{ submit_form.get('phone','') }}"></div>
+      <div><label for="sl-city">City</label><input id="sl-city" name="city" value="{{ submit_form.get('city','') }}"></div>
+      <div><label for="sl-bill">Bill band</label><select id="sl-bill" name="bill_band"><option value="">Not sure</option>{% for v in ('under_10k','10_20k','20_40k','40_80k','over_80k') %}<option value="{{ v }}" {% if submit_form.get('bill_band')==v %}selected{% endif %}>{{ v|words }}</option>{% endfor %}</select></div>
     </div>
-    <label for="sl-msg">Message / note</label>
-    <textarea id="sl-msg" name="message" class="input-max-none" required>{{ submit_form.get('message','') }}</textarea>
-    <input type="hidden" name="consent" value="on">
-    <input class="hp" name="website" tabindex="-1" autocomplete="off" value="">
-    <p><button type="submit">Submit lead</button></p>
+    <label for="sl-msg">Message</label><textarea id="sl-msg" name="message" required dir="auto">{{ submit_form.get('message','') }}</textarea>
+    <label class="check"><input type="checkbox" name="consent" required> The customer agreed to be contacted.</label>
+    <div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>
+    <button class="btn">Submit lead</button>
   </form>
 </details>
-
-{# ── Filters ── #}
 <form class="filters" method="get">
-  {% if args.get('owner') %}
-  <input type="hidden" name="owner" value="{{ args.get('owner') }}">
-  {% endif %}
-  <div><label for="q">Name, phone, city or message</label><input id="q" name="q" value="{{ args.get('q','') }}" placeholder="0300... / solar / Lahore"></div>
+  {% if args.get('owner') %}<input type="hidden" name="owner" value="{{ args.get('owner') }}">{% endif %}
+  <div><label for="q">Search</label><input id="q" name="q" value="{{ args.get('q','') }}" placeholder="0300, solar, Lahore"></div>
   <div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for v in ('new','contacted','quoted','won','lost') %}<option value="{{ v }}" {% if args.get('status')==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select></div>
   <div><label for="label">Label</label><select id="label" name="label"><option value="">All</option>{% for v in ('hot','warm','cold') %}<option value="{{ v }}" {% if args.get('label')==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select></div>
+  <div><label for="sort">Sort</label><select id="sort" name="sort">{% for v, t in (('newest','Newest'),('score_desc','Highest score'),('oldest','Oldest')) %}<option value="{{ v }}" {% if sort==v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
   <div><label for="from">From</label><input id="from" name="from" type="date" value="{{ args.get('from','') }}"></div>
   <div><label for="to">To</label><input id="to" name="to" type="date" value="{{ args.get('to','') }}"></div>
-  <div><label><input type="checkbox" class="inline" name="review" value="1" {% if args.get('review')=='1' %}checked{% endif %}>Needs review</label></div>
-  <button type="submit">Filter</button>
+  <label class="check"><input type="checkbox" name="review" value="1" {% if args.get('review')=='1' %}checked{% endif %}> Needs review</label>
+  <button class="btn">Filter</button>
 </form>
-
-<div class="table-wrap"><table><thead><tr><th>Lead</th><th>Score</th><th>Status</th><th>Assigned to</th><th>Received</th></tr></thead><tbody>
+<div class="table-wrap"><table class="cards"><thead><tr><th>Lead</th><th>Score</th><th>Status</th><th>Assigned to</th><th>Received</th></tr></thead><tbody>
 {% for r in rows %}{% include "_row.html" %}{% else %}<tr><td colspan="5">No leads match these filters.</td></tr>{% endfor %}
 </tbody></table></div>
 <div class="pager"><span>{{ total }} lead{{ '' if total == 1 else 's' }}</span>

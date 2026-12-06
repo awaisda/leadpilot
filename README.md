@@ -115,13 +115,15 @@ instead of the transparent points engine.
 
 City tiers now cover **81 Pakistani cities** (up from 20), matching the full dataset gazetteer.
 
-## Overhaul status
+## Roles (v2)
+| Who | Can do |
+| --- | --- |
+| Customer (no account) | send an order at `/apply`, follow it at `/track` with the tracking code and the last 4 phone digits |
+| Installer (`user` role) | own leads plus the unassigned pool; claim, update status, plan site visit and quote, notes, assistant |
+| Admin | everything, plus team (give each installer a **city** so new orders are assigned), reassign, settings, automation, audit log |
 
-This repository is mid-overhaul on branch `saas-overhaul`. The honest status,
-evidence, requirement matrix and remaining work live in
-`docs/overhaul/FINAL_REPORT.md`. Start there before trusting any other doc.
-Supporting docs: `ARCHITECTURE.md`, `BASELINE_QUALITY.md`, `DECISIONS.md`,
-`ML_REPORT.md`, `MODEL_CARD.md`, `UI_GUIDE.md`, `PROGRESS.md`.
+There is no public signup. The assistant is read-only; without `CHAT_API_KEY` in `.env` it answers common questions with a keyword router.
+Current status and limits: `docs/v2/FINAL_REPORT.md` (`docs/overhaul/` is history).
 
 ## How a lead flows
 1. `POST /api/leads` or `/apply`: validated, phone normalised to E.164 (junk and toll-free rejected), honeypot, rate limits.

@@ -60,7 +60,7 @@ def test_missing_lead_is_not_fabricated(engine):
     assert "score" not in data
 
 
-def test_owner_scope_allows_another_users_lead(engine):
+def test_owner_scope_hides_another_installers_lead(engine):
     add_user(engine, email="owner_a@x.test", role="user")
     add_user(engine, email="owner_b@x.test", role="user")
     owner = _user_id(engine, "owner_a@x.test")
@@ -71,7 +71,7 @@ def test_owner_scope_allows_another_users_lead(engine):
     allowed = get_lead_details(engine, SimpleNamespace(id=owner, role="user"), f"L{lid}")
     admin = get_lead_details(engine, _admin(), f"L{lid}")
 
-    assert viewed_by_other["found"] is True
+    assert viewed_by_other["found"] is False
     assert allowed["found"] is True
     assert admin["found"] is True
 

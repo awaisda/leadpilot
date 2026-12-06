@@ -7,6 +7,7 @@ flask-limiter>=3.8
 flask-talisman>=1.1
 waitress>=3.0
 sqlalchemy>=2.0
+alembic>=1.13
 pydantic>=2.7
 httpx>=0.27
 phonenumbers>=8.13

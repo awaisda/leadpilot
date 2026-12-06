@@ -1,9 +1,9 @@
-import os
 import sqlite3
-import pytest
-from pathlib import Path
-from leadpilot.db import migrate_schema
+
 from sqlalchemy import create_engine
+
+from leadpilot.db import migrate_schema
+
 
 def test_migrate_schema_idempotent_and_correct(tmp_path):
     db_path = tmp_path / "test_legacy.db"
@@ -52,7 +52,4 @@ def test_migrate_schema_idempotent_and_correct(tmp_path):
     assert leads == [('l1@x.com', admin_id), ('l2@x.com', admin_id)]
     
     c.close()
-    
-    # Backup file was created
-    backup_path = db_path.with_suffix(".bak")
-    assert backup_path.exists()
+

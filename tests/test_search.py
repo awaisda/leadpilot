@@ -11,23 +11,21 @@ test_graceful_degradation never skips.
 """
 from __future__ import annotations
 
+from itertools import count
+from unittest.mock import patch
+
 import pytest
 import sqlalchemy as sa
-from unittest.mock import patch
 from werkzeug.security import generate_password_hash
-
-from itertools import count
 
 from leadpilot.db import Lead, User, read_session, utcnow, write_session
 from leadpilot.search import (
     _fake_embed,
     embed_text,
     index_lead,
-    is_search_enabled,
     remove_lead_index,
     search_similar_leads,
 )
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -284,6 +282,7 @@ def test_leads_page_sql_defense_in_depth(engine):
         # Defense-in-depth: even if the vector search leaked lid_b,
         # the SQL re-fetch with owner filter must strip it out.
         import sqlalchemy as sa2
+
         from leadpilot.db import Lead as Lead2
         sql_cond = [Lead2.id.in_([lid_b]), Lead2.owner_id == uid_a, Lead2.owner_id.isnot(None)]
         with read_session(engine) as s:

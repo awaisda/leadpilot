@@ -1,0 +1,246 @@
+{
+  "name": "LeadPilot W3 follow-ups",
+  "nodes": [
+    {
+      "id": "c2c9b2c2-b57b-5a07-8fb0-574afc27bcf1",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e497473b-fe1d-5e7f-a6ff-faa74bb4dba6",
+      "name": "Due follow-ups",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "url": "http://127.0.0.1:8000/api/internal/followups/due",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "lp-internal"
+        }
+      }
+    },
+    {
+      "id": "8ffe9d37-469d-502e-b377-e1969272a68d",
+      "name": "Each item",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "fieldToSplitOut": "followups",
+        "options": {}
+      }
+    },
+    {
+      "id": "1508d2a1-3051-5cff-ad08-a857af76d4eb",
+      "name": "Email follow-up?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.kind === 'email' && !!$json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2441b9eb-09c3-5261-bf31-651bada8c845",
+      "name": "Email customer",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "fromEmail": "leadpilot@localhost",
+        "toEmail": "={{ $json.email }}",
+        "subject": "Your solar enquiry",
+        "emailFormat": "text",
+        "text": "=Assalam-o-alaikum {{ $json.name }},\nDo you have any questions about your solar enquiry? Reply to this email, or reply STOP to opt out.",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "name": "mailpit"
+        }
+      }
+    },
+    {
+      "id": "67d18441-55c8-5074-be30-10e4395d8794",
+      "name": "Create call task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        140
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/internal/crm/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ public_id: $json.public_id, kind: 'call_again', title: 'Call again: ' + $json.name }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "lp-internal"
+        }
+      }
+    },
+    {
+      "id": "947aea58-44d2-5a5a-9edf-0c6ccd8c8e30",
+      "name": "Mark sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://127.0.0.1:8000/api/internal/followups/{{ $('Each item').item.json.id }}/sent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "lp-internal"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Due follow-ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Due follow-ups": {
+      "main": [
+        [
+          {
+            "node": "Each item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Each item": {
+      "main": [
+        [
+          {
+            "node": "Email follow-up?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email follow-up?": {
+      "main": [
+        [
+          {
+            "node": "Email customer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create call task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email customer": {
+      "main": [
+        [
+          {
+            "node": "Mark sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create call task": {
+      "main": [
+        [
+          {
+            "node": "Mark sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Karachi",
+    "executionOrder": "v1"
+  }
+}

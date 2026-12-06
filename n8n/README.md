@@ -1,7 +1,15 @@
 # n8n (native install, no Docker)
 
 n8n only moves messages. It never decides who is hot, late or due: those decisions come from LeadPilot's internal API.
-**The workflows are not included as JSON.** Build them once in the n8n editor from the recipes below, then `python -m leadpilot export-n8n` to save them in `n8n/workflows/`.
+**Ready-made JSON is in `n8n/workflows/` (W1 to W5). It has NOT been imported into a real n8n yet**, so treat the first import as a test.
+
+Quick setup after installing n8n (below):
+1. Import: `n8n import:workflow --separate --input=n8n/workflows`
+2. Create the credentials `lp-internal` and `mailpit` (table below) and select them in the nodes.
+3. W1: paste `LP_HMAC_SECRET` into the "Verify HMAC" node and set `NODE_FUNCTION_ALLOW_BUILTIN=crypto` for n8n. Do not export or commit the workflow with the secret in it.
+4. Replace `owner@localhost` with the real address, set W5 as the error workflow of W1 to W4, then activate.
+
+The recipes below explain what each workflow does (the JSON is a simpler version: it does not report back to `/api/internal/events`).
 Items marked VERIFY are from documentation or memory and were not run on your machine.
 
 ## Install

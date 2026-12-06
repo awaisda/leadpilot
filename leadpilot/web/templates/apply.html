@@ -1,8 +1,39 @@
-{% extends "base.html" %}{% block title %}Get a solar quote{% endblock %}
+{% extends "base.html" %}{% from "_scene.html" import roof %}{% block title %}Get a solar quote{% endblock %}
 {% block body %}
-<div class="narrow card">
-  <h1>Get a solar quote</h1>
-  {% if sent %}<p class="ok" role="status">Thanks. We have your enquiry and will call you soon.</p>{% endif %}
-  {% include "_lead_form.html" %}
+{% if sent %}
+<div class="card center success">
+  <svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l7 7 15-16"/></svg>
+  <h1>Thank you!</h1>
+  <p role="status">We have your enquiry and will call you soon.</p>
+  {% if code %}<p>Your tracking code</p><p class="code">{{ code }}</p><p class="muted">Keep it. You also need the last 4 digits of your phone.</p>
+  <a class="btn" href="{{ url_for('track') }}">Track my order</a>{% endif %}
 </div>
+{% else %}
+<h1>Get a solar quote</h1>
+{% if errors %}<div class="alert bad" role="alert" tabindex="-1"><b>Please fix the errors below:</b><ul>{% for k, m in errors.items() %}<li>{{ k|words }}: {{ m }}</li>{% endfor %}</ul></div>{% endif %}
+<form class="card wizard" method="post" action="{{ url_for('apply') }}" data-wizard>
+  <div class="progress" aria-hidden="true"><span></span><span></span><span></span></div>
+  <fieldset data-step><legend>Your place</legend>
+    <label for="property_type">Property</label>
+    <select id="property_type" name="property_type"><option value="">Not sure</option>{% for v in ('home','shop','factory','farm') %}<option value="{{ v }}" {% if form.get('property_type')==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select>
+    <label for="city">City</label><input id="city" name="city" value="{{ form.get('city','') }}" maxlength="60" placeholder="Lahore / لاہور">
+    <label for="bill_band">Monthly electricity bill (PKR)</label>
+    <select id="bill_band" name="bill_band" data-bill><option value="" data-kw="">Not sure</option>{% for v,t,kw in (('under_10k','Under 10,000','1–3'),('10_20k','10,000 to 20,000','3–5'),('20_40k','20,000 to 40,000','5–10'),('40_80k','40,000 to 80,000','10–15'),('over_80k','Over 80,000','15+')) %}<option value="{{ v }}" data-kw="{{ kw }}" {% if form.get('bill_band')==v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    {{ roof() }}
+    <p class="estimate" data-estimate hidden>Rough estimate: <b></b> kW system. The installer confirms it on site.</p>
+  </fieldset>
+  <fieldset data-step><legend>What you need</legend>
+    <label for="message">Tell us in your own words</label>
+    <textarea id="message" name="message" rows="5" required maxlength="2000" dir="auto" placeholder="English, اردو ya Roman Urdu">{{ form.get('message','') }}</textarea>
+  </fieldset>
+  <fieldset data-step><legend>How to reach you</legend>
+    <label for="name">Your name</label><input id="name" name="name" value="{{ form.get('name','') }}" required maxlength="100" autocomplete="name">
+    <label for="phone">Phone number</label><input id="phone" name="phone" value="{{ form.get('phone','') }}" required inputmode="tel" autocomplete="tel" placeholder="0300 1234567">
+    <label for="email">Email (optional)</label><input id="email" name="email" type="email" value="{{ form.get('email','') }}" autocomplete="email">
+    <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+    <label class="check"><input type="checkbox" name="consent" required> I agree that you may contact me about this enquiry.</label>
+  </fieldset>
+  <div class="row between"><button type="button" class="btn ghost" data-back hidden>Back</button><button type="button" class="btn" data-next hidden>Next</button><button type="submit" class="btn sun-btn" data-send>Request a call</button></div>
+</form>
+{% endif %}
 {% endblock %}

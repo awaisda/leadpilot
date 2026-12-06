@@ -1,51 +1,58 @@
 {% extends "base.html" %}{% block title %}{{ lead.name }} - {{ app_name }}{% endblock %}
 {% block body %}
 {% set ext = an.extraction if an else {} %}
-<p><a href="{{ url_for('ui.leads') }}">Back to leads</a></p>
-<h1>{{ lead.name }}
-  {% if lead.analysis_state == 'pending' %}<span class="badge wait">Analysing</span>{% else %}<span class="badge {{ lead.label }}">{{ lead.label|capitalize }} {{ lead.score }}</span>{% endif %}
-  {% if lead.needs_review %}<span class="badge review">Needs review</span>{% endif %}</h1>
-{% if error %}<p class="banner" role="alert">{{ error }}</p>{% endif %}
-<div class="grid">
-  <div class="card"><h2>Contact</h2><dl class="kv"><dt>Phone</dt><dd>{{ lead.phone_e164 }}</dd><dt>Email</dt><dd>{{ lead.email or '-' }}</dd><dt>City</dt><dd>{{ lead.city or ext.get('city') or '-' }}</dd><dt>Status</dt><dd>{{ lead.status|capitalize }}</dd><dt>Assigned to</dt><dd>{% if lead.owner %}{{ lead.owner.name or lead.owner.email }}{% if lead.owner_id == current_user.id %} <span class="badge user badge-sm">You</span>{% endif %}{% if lead.owner.role == 'admin' %} <span class="badge admin badge-sm">Admin</span>{% endif %}{% else %}<span class="badge wait badge-sm">Unassigned</span>{% endif %}</dd><dt>Received</dt><dd>{{ lead.created_at|pkt }}</dd></dl></div>
-  <div class="card"><h2>Message</h2><div class="msg" lang="{{ 'ur' if ext.get('language') in ('ur','mixed') else 'en' }}" dir="auto">{{ lead.message }}</div></div>
+{% set csrf = csrf_token() %}
+<p><a href="{{ url_for('ui.leads') }}">← Back to leads</a></p>
+<div class="page-head"><div><h1>{{ lead.name }}</h1>
+  <p class="row">{% if lead.analysis_state == 'pending' %}<span class="badge wait">Analysing</span>{% else %}<span class="badge {{ lead.label }}">{{ lead.label|capitalize }} {{ lead.score }}</span>{% endif %}
+  <span class="badge">{{ lead.status|capitalize }}</span>{% if lead.needs_review %}<span class="badge review">Needs review</span>{% endif %}</p></div>
+  <div class="row"><a class="btn" href="tel:{{ lead.phone_e164 }}">Call</a><a class="btn leaf-btn" href="https://wa.me/{{ lead.phone_e164[1:] }}" target="_blank" rel="noopener">WhatsApp</a></div></div>
+{% if error %}<p class="alert bad" role="alert">{{ error }}</p>{% endif %}
+{% if not editable %}<div class="alert warn">This lead is in the open pool.
+  <form method="post" action="{{ url_for('ui.lead_claim', pid=lead.public_id) }}" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn sm">Claim it</button></form></div>{% endif %}
+<div class="two">
+  <div>
+    <section class="card"><h2>Message</h2><div class="quote" dir="auto">{{ lead.message }}</div></section>
+    <section class="card"><h2>Contact</h2><dl class="kv"><dt>Phone</dt><dd>{{ lead.phone_e164 }}</dd><dt>Email</dt><dd>{{ lead.email or '-' }}</dd><dt>City</dt><dd>{{ lead.city or ext.get('city') or '-' }}</dd>
+      <dt>Assigned to</dt><dd>{% if lead.owner %}{{ lead.owner.name or lead.owner.email }}{% else %}Open pool{% endif %}</dd><dt>Received</dt><dd>{{ lead.created_at|pkt }}</dd><dt>Tracking code</dt><dd>{{ lead.tracking_code or '-' }}</dd></dl>
+      {% if current_user.role == 'admin' %}<form method="post" action="{{ url_for('ui.admin_lead_reassign', pid=lead.public_id) }}" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}"><label class="sr" for="owner_id">Assign to</label>
+        <select id="owner_id" name="owner_id"><option value="">Open pool</option>{% for u in installers %}<option value="{{ u.id }}" {% if u.id == lead.owner_id %}selected{% endif %}>{{ u.name or u.email }}{% if u.city %} ({{ u.city }}){% endif %}</option>{% endfor %}</select>
+        <button class="btn ghost sm">Assign</button></form>{% endif %}
+    </section>
+    {% if editable %}
+    <section class="card"><h2>Next step</h2>
+      <div class="row">{% for s in nxt %}<form method="post" action="{{ url_for('ui.lead_status', pid=lead.public_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="to" value="{{ s }}"><button class="btn {{ 'ghost' if s == 'lost' }}">Mark as {{ s }}</button></form>{% else %}<span>No further moves from {{ lead.status }}.</span>{% endfor %}</div>
+      <form method="post" action="{{ url_for('ui.lead_plan', pid=lead.public_id) }}" class="grid2">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}">
+        <div><label for="visit_at">Site visit</label><input id="visit_at" name="visit_at" type="datetime-local" value="{{ lead.visit_at|pkt('%Y-%m-%dT%H:%M') if lead.visit_at else '' }}"></div>
+        <div><label for="quote_amount">Quote (PKR)</label><input id="quote_amount" name="quote_amount" type="number" min="0" value="{{ lead.quote_amount if lead.quote_amount is not none else '' }}"></div>
+        <button class="btn ghost">Save visit and quote</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+  <div>
+    {% if an %}
+    <section class="card"><h2>What the AI found</h2>
+      <p>{{ an.summary }}</p>
+      <p><b>Suggested action:</b> {{ an.suggested_action|words }}</p>
+      <dl class="kv"><dt>Intent</dt><dd>{{ ext.get('intent')|words }}</dd><dt>Urgency</dt><dd>{{ ext.get('urgency')|words }}</dd><dt>Budget</dt><dd>{{ ext.get('budget_signal')|words }}</dd><dt>Property</dt><dd>{{ ext.get('property_type') }}</dd>
+        <dt>Monthly bill</dt><dd>{{ '{:,}'.format(ext.get('monthly_bill_pkr')) ~ ' PKR' if ext.get('monthly_bill_pkr') else '-' }}</dd><dt>System size</dt><dd>{{ ext.get('system_size_kw') ~ ' kW' if ext.get('system_size_kw') else '-' }}</dd>
+        <dt>Red flags</dt><dd>{{ ext.get('red_flags', [])|join(', ')|words or 'none' }}</dd></dl>
+      {% if sc %}<h3>Why this score</h3>{% set caps = (sc.features or {}).get('caps', []) %}{% if caps %}<p><b>Applied score caps:</b> {{ caps|join(', ')|words }}</p>{% endif %}
+      <ul>{% for f in sc.factors %}<li>{{ f }}</li>{% else %}<li>No single factor stands out.</li>{% endfor %}</ul>{% endif %}
+      <details><summary>Analysis trail</summary><p class="muted">{{ an.source }} ({{ an.model }}), {{ an.latency_ms }} ms</p><ul>{% for t in an.trail %}<li>{{ t.adapter }}: {{ t.result }}{% if t.detail %} ({{ t.detail }}){% endif %}, {{ t.ms }} ms</li>{% endfor %}</ul></details>
+    </section>
+    {% endif %}
+    <section class="card"><h2>Notes and timeline</h2>
+      {% if editable %}<form method="post" action="{{ url_for('ui.lead_note', pid=lead.public_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf }}"><label for="text">Add a note</label><textarea id="text" name="text" maxlength="1000" dir="auto"></textarea><button class="btn sm">Save note</button></form>{% endif %}
+      <ul class="timeline">{% for a in acts %}<li><b>{{ a.type|words|capitalize }}</b> <small>{{ a.created_at|pkt }} · {{ a.actor }}</small>
+        {% if a.type == 'note' %}<div dir="auto">{{ a.payload.get('text') }}</div>{% elif a.type == 'status_change' %}<div>{{ a.payload.get('from') }} → {{ a.payload.get('to') }}</div>{% elif a.type == 'inquiry_added' %}<div dir="auto">{{ a.payload.get('message') }}</div>{% endif %}</li>{% endfor %}</ul>
+    </section>
+  </div>
 </div>
-{% if an %}
-<h2>What the AI found</h2>
-<div class="card">
-  <p class="sum msg" lang="en">{{ an.summary }}</p>
-  <dl class="kv">
-    <dt>Suggested action</dt><dd>{{ an.suggested_action|words }}</dd>
-    <dt>Language</dt><dd>{{ ext.get('language')|words }}</dd><dt>Intent</dt><dd>{{ ext.get('intent')|words }}</dd>
-    <dt>Urgency</dt><dd>{{ ext.get('urgency')|words }}</dd><dt>Budget signal</dt><dd>{{ ext.get('budget_signal')|words }}</dd>
-    <dt>Property</dt><dd>{{ ext.get('property_type') }}</dd><dt>Monthly bill</dt><dd>{{ '{:,}'.format(ext.get('monthly_bill_pkr')) ~ ' PKR' if ext.get('monthly_bill_pkr') else '-' }}</dd>
-    <dt>System size</dt><dd>{{ ext.get('system_size_kw') or '-' }}{{ ' kW' if ext.get('system_size_kw') else '' }}</dd>
-    <dt>Red flags</dt><dd>{{ ext.get('red_flags')|join(', ')|words or 'none' }}</dd>
-    <dt>Answered by</dt><dd>{{ an.source }} ({{ an.model }}), {{ an.latency_ms }} ms, confidence {{ ext.get('confidence') }}</dd>
-  </dl>
-  {% if sc %}
-  <h2>Why this score</h2>
-  {% set caps_list = (sc.features or {}).get('caps', []) %}
-  {% if caps_list %}
-  <p><b>Applied score caps:</b> {{ caps_list|join(', ')|words }}</p>
-  {% endif %}
-  <ul>{% for f in sc.factors %}<li>{{ f }}</li>{% else %}<li>No single factor stands out.</li>{% endfor %}</ul>
-  {% endif %}
-  <details><summary>Analysis trail</summary><ul>{% for t in an.trail %}<li>{{ t.adapter }}: {{ t.result }}{% if t.detail %} ({{ t.detail }}){% endif %}, {{ t.ms }} ms</li>{% endfor %}</ul></details>
-</div>
-{% endif %}
-<h2>Move this lead</h2>
-<div class="row">
-  {% for s in nxt %}<form method="post" action="{{ url_for('ui.lead_status', pid=lead.public_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="to" value="{{ s }}"><button type="submit" class="{{ 'secondary' if s == 'lost' else '' }}">Mark as {{ s }}</button></form>{% else %}<span>No further moves from {{ lead.status }}.</span>{% endfor %}
-</div>
-<h2>Notes and timeline</h2>
-<form method="post" action="{{ url_for('ui.lead_note', pid=lead.public_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="text">Add a note</label><textarea id="text" name="text" maxlength="1000" dir="auto"></textarea><p><button type="submit">Save note</button></p></form>
-<ul class="timeline">
-{% for a in acts %}<li><b>{{ a.created_at|pkt }}</b> - {{ a.type|words }} <small>({{ a.actor }})</small>
-  {% if a.type == 'note' %}<div class="msg" dir="auto">{{ a.payload.get('text') }}</div>{% elif a.type == 'status_change' %} {{ a.payload.get('from') }} to {{ a.payload.get('to') }}{% elif a.type == 'inquiry_added' %}<div class="msg" dir="auto">{{ a.payload.get('message') }}</div>{% endif %}</li>{% endfor %}
-</ul>
 {% if current_user.role == 'admin' %}
-<h2>Remove this lead</h2>
-<form method="post" action="{{ url_for('ui.lead_delete', pid=lead.public_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger" type="submit">Delete lead and all its data</button></form>
+<form method="post" action="{{ url_for('ui.lead_delete', pid=lead.public_id) }}" data-confirm="Delete this lead and all its data? This cannot be undone."><input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="btn danger sm">Delete lead and all its data</button></form>
 {% endif %}
 {% endblock %}

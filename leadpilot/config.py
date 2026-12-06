@@ -49,6 +49,13 @@ class Settings:
     ratelimit_enabled: bool = True
     web_host: str = "127.0.0.1"
     web_port: int = 8000
+    chat_api_url: str = "https://api.groq.com/openai/v1/chat/completions"
+    chat_api_key: str = field(default="", repr=False)
+    chat_model: str = "openai/gpt-oss-20b"
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
     embedder: str = "fastembed,sentence-transformers,api"
 
     @property
@@ -99,6 +106,13 @@ class Settings:
             warm_threshold=int(os.getenv("WARM_THRESHOLD", "40")),
             sla_minutes=int(os.getenv("SLA_MINUTES", "30")),
             trust_proxy=_b("TRUST_PROXY"),
+            chat_api_url=os.getenv("CHAT_API_URL", cls.chat_api_url),
+            chat_api_key=os.getenv("CHAT_API_KEY", "") or os.getenv("GROQ_API_KEY", ""),
+            chat_model=os.getenv("CHAT_MODEL", cls.chat_model),
+            smtp_host=os.getenv("SMTP_HOST", cls.smtp_host),
+            smtp_port=int(os.getenv("SMTP_PORT", "587")),
+            smtp_user=os.getenv("SMTP_USER", "").strip(),
+            smtp_password=os.getenv("SMTP_PASSWORD", "").replace(" ", ""),  # Gmail shows it in groups
             embedder=os.getenv("LEADPILOT_EMBEDDER", "fastembed,sentence-transformers,api"),
         )
         s.validate()

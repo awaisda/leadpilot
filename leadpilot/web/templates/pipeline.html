@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}Pipeline — {{ app_name }}{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>Pipeline</h1><p class="muted">Drag a card to the next stage, or use its buttons.</p></div></div>
+<div class="board">
+{% for status, rows in columns.items() %}
+  <section class="col" data-col="{{ status }}"><h2>{{ status|capitalize }} <b>{{ rows|length }}</b></h2>
+  {% for l in rows %}
+    {% set mine = current_user.role == 'admin' or l.owner_id == current_user.id %}
+    <article class="card lead-card" {% if mine and moves[status] %}draggable="true" data-moves="{{ moves[status]|join(' ') }}"{% endif %}>
+      <a href="{{ url_for('ui.lead_detail', pid=l.public_id) }}">{{ l.name }}</a>
+      <small>{{ l.city or '-' }} · {{ l.owner.name or l.owner.email if l.owner else 'Pool' }}</small>
+      {% if l.label %}<span class="badge {{ l.label }}">{{ l.label|capitalize }} {{ l.score }}</span>{% endif %}
+      {% if mine %}<div class="row">{% for to in moves[status] %}<form method="post" action="{{ url_for('ui.lead_status', pid=l.public_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="back" value="pipeline"><input type="hidden" name="to" value="{{ to }}"><button class="btn ghost sm" data-to="{{ to }}">{{ to|capitalize }}</button></form>{% endfor %}</div>{% endif %}
+    </article>
+  {% else %}<p class="muted">Empty</p>{% endfor %}
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

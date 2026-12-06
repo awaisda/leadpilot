@@ -12,18 +12,16 @@ from leadpilot.config import Settings
 from leadpilot.db import Lead, create_all, make_engine, migrate_schema, read_session
 
 # ---------------------------------------------------------------------------
-# Test 1: Anonymous GET / returns 200, form, and auth links
+# Test 1: Anonymous GET / links to the order form, tracking and staff sign in
 # ---------------------------------------------------------------------------
 
 def test_anonymous_get_landing_page(client):
     r = client.get("/")
     assert r.status_code == 200
     content = r.data.decode("utf-8")
-    assert 'name="phone"' in content
-    assert 'href="/login"' in content
-    assert 'href="/signup"' in content
-    assert "LeadPilot" in content
-    assert "Solar enquiries answered, scored and followed up" in content
+    for expected in ('href="/apply"', 'href="/track"', 'href="/login"', "LeadPilot"):
+        assert expected in content
+    assert "/signup" not in content
 
 
 # ---------------------------------------------------------------------------
@@ -38,7 +36,7 @@ def test_authenticated_user_and_admin_redirect(admin_client, user_client):
     uc, _ = user_client
     r_user = uc.get("/")
     assert r_user.status_code == 302
-    assert r_user.headers["Location"].endswith("/leads")
+    assert r_user.headers["Location"].endswith("/dashboard")
 
 
 # ---------------------------------------------------------------------------
@@ -76,65 +74,33 @@ def test_landing_csp_and_no_inline_code(client):
 
 
 # ---------------------------------------------------------------------------
-# Test 4: Landing form success: creates lead, redirects to /?sent=1#apply
+# Test 4: Order form success shows a tracking code once
 # ---------------------------------------------------------------------------
 
-def test_landing_form_success(client, engine):
-    data = {
-        "origin": "home",
-        "name": "Fatima Noor",
-        "phone": "03001234567",
-        "email": "fatima@test.com",
-        "city": "Lahore",
-        "property_type": "home",
-        "bill_band": "20_40k",
-        "message": "Need 10kW hybrid solar system for 1 kanal house",
-        "consent": "on",
-        "website": "",  # honeypot
-    }
-    r = client.post("/apply", data=data)
-    assert r.status_code == 302
-    assert r.headers["Location"] == "/?sent=1#apply"
-
-    # Follow redirect
-    r_follow = client.get("/?sent=1#apply")
-    assert r_follow.status_code == 200
-    assert b"Thanks! We have received your enquiry and will call you soon." in r_follow.data
-    assert b'role="status"' in r_follow.data
-
+def test_order_form_success(client, engine):
+    r = client.post("/apply", data={
+        "name": "Fatima Noor", "phone": "03001234567", "city": "Lahore", "property_type": "home",
+        "bill_band": "20_40k", "message": "Need 10kW hybrid solar system", "consent": "on", "website": "",
+    })
+    assert r.status_code == 302 and r.headers["Location"] == "/apply?sent=1"
     with read_session(engine) as s:
         lead = s.scalar(sa.select(Lead).where(Lead.name == "Fatima Noor"))
-        assert lead is not None
-        assert lead.phone_e164 == "+923001234567"
+    assert lead.phone_e164 == "+923001234567"
+    page = client.get("/apply?sent=1").get_data(as_text=True)
+    assert lead.tracking_code in page and 'role="status"' in page
 
 
 # ---------------------------------------------------------------------------
-# Test 5: Landing form errors preserve and escape inputs with correct status
+# Test 5: Form errors preserve and escape inputs
 # ---------------------------------------------------------------------------
 
-def test_landing_form_errors_and_escaping(client):
-    xss_payload = '<script>alert("xss")</script>'
-    data = {
-        "origin": "home",
-        "name": xss_payload,
-        "phone": "invalid_phone",
-        "city": "Rawalpindi",
-        "message": "Please contact soon",
-        # consent omitted
-        "website": "",
-    }
-    r = client.post("/apply", data=data)
+def test_form_errors_and_escaping(client):
+    r = client.post("/apply", data={"name": '<script>alert("xss")</script>', "phone": "invalid",
+                                    "message": "Please contact soon"})
     assert r.status_code == 400
     html_text = r.data.decode("utf-8")
-
-    # Renders landing page
-    assert "Solar enquiries answered, scored and followed up" in html_text
-    assert 'role="alert"' in html_text
-    assert "Please fix the errors below" in html_text or "Please correct the following errors" in html_text
-
-    # Preserved values are HTML-escaped; raw unescaped script tag is absent
-    assert "&lt;script&gt;" in html_text
-    assert "<script>alert" not in html_text
+    assert 'role="alert"' in html_text and "Please fix the errors below" in html_text
+    assert "&lt;script&gt;" in html_text and "<script>alert" not in html_text
 
 
 # ---------------------------------------------------------------------------
@@ -156,7 +122,6 @@ def test_honeypot_duplicate_and_rate_limit(tmp_path, scorer_file):
 
     # 1. Honeypot filled: silently succeeds like /apply
     r_hp = c.post("/apply", data={
-        "origin": "home",
         "name": "Bot User",
         "phone": "03009999991",
         "consent": "on",
@@ -164,11 +129,10 @@ def test_honeypot_duplicate_and_rate_limit(tmp_path, scorer_file):
         "website": "http://spambot.example.com",
     })
     assert r_hp.status_code == 302
-    assert r_hp.headers["Location"] == "/?sent=1#apply"
+    assert r_hp.headers["Location"] == "/apply?sent=1"
 
     # 2. First valid post
     r1 = c.post("/apply", data={
-        "origin": "home",
         "name": "First Lead",
         "phone": "03009999992",
         "consent": "on",
@@ -178,79 +142,36 @@ def test_honeypot_duplicate_and_rate_limit(tmp_path, scorer_file):
 
     # Duplicate phone returns 200 from _intake and redirects to /?sent=1#apply like /apply
     r_dup = c.post("/apply", data={
-        "origin": "home",
         "name": "Duplicate Lead",
         "phone": "03009999992",
         "consent": "on",
         "message": "Duplicate message",
     })
     assert r_dup.status_code == 302
-    assert r_dup.headers["Location"] == "/?sent=1#apply"
+    assert r_dup.headers["Location"] == "/apply?sent=1"
 
     # 3. Rate limiting (5 per minute limit on /apply POST):
     # Posts 4 and 5
-    c.post("/apply", data={"origin": "home", "phone": "03009999993", "name": "A", "consent": "on", "message": "M"})
-    c.post("/apply", data={"origin": "home", "phone": "03009999994", "name": "B", "consent": "on", "message": "M"})
+    c.post("/apply", data={"phone": "03009999993", "name": "A", "consent": "on", "message": "M"})
+    c.post("/apply", data={"phone": "03009999994", "name": "B", "consent": "on", "message": "M"})
 
-    # 6th POST in minute returns 429 on landing page
-    r6 = c.post("/apply", data={"origin": "home", "phone": "03009999995", "name": "C", "consent": "on", "message": "M"})
+    # 6th POST in a minute is rate limited
+    r6 = c.post("/apply", data={"phone": "03009999995", "name": "C", "consent": "on", "message": "M"})
     assert r6.status_code == 429
-    assert b"Solar enquiries answered, scored and followed up" in r6.data or b"Too Many Requests" in r6.data or b"Too many submissions" in r6.data
 
 
 # ---------------------------------------------------------------------------
-# Test 7: POST without origin and with unknown origin behaves like /apply
-# ---------------------------------------------------------------------------
-
-def test_post_without_or_unknown_origin_behaves_like_apply(client):
-    # Without origin -> validation error renders apply.html
-    r_no_origin = client.post("/apply", data={"name": "No Origin", "phone": "invalid"})
-    assert r_no_origin.status_code == 400
-    assert b"<title>Get a solar quote</title>" in r_no_origin.data
-
-    # Unknown origin -> validation error renders apply.html
-    r_unk_origin = client.post("/apply", data={"origin": "unknown_origin", "name": "Unk Origin", "phone": "invalid"})
-    assert r_unk_origin.status_code == 400
-    assert b"<title>Get a solar quote</title>" in r_unk_origin.data
-
-    # Success without origin redirects to /apply?sent=1
-    r_succ = client.post("/apply", data={
-        "name": "Standard Apply",
-        "phone": "03007777777",
-        "consent": "on",
-        "message": "Quote",
-    })
-    assert r_succ.status_code == 302
-    assert r_succ.headers["Location"] == "/apply?sent=1"
-
-
-# ---------------------------------------------------------------------------
-# Test 8: Standalone GET /apply renders same fields; /login, /signup, /healthz 200
+# Test 8: Core public endpoints
 # ---------------------------------------------------------------------------
 
 def test_standalone_apply_and_core_endpoints(client):
     r_apply = client.get("/apply")
     assert r_apply.status_code == 200
     assert b"<title>Get a solar quote</title>" in r_apply.data
-    assert b'name="name"' in r_apply.data
-    assert b'name="phone"' in r_apply.data
-    assert b'name="email"' in r_apply.data
-    assert b'name="city"' in r_apply.data
-    assert b'name="property_type"' in r_apply.data
-    assert b'name="bill_band"' in r_apply.data
-    assert b'name="message"' in r_apply.data
-    assert b'name="consent"' in r_apply.data
-    assert b'name="website"' in r_apply.data
-
-    # Core endpoints still 200
-    r_login = client.get("/login")
-    assert r_login.status_code == 200
-    assert b"Back to home" in r_login.data
-
-    r_signup = client.get("/signup")
-    assert r_signup.status_code == 200
-    assert b"Back to home" in r_signup.data
-
+    for field in ("name", "phone", "email", "city", "property_type", "bill_band", "message", "consent", "website"):
+        assert f'name="{field}"'.encode() in r_apply.data
+    assert b"Back to home" in client.get("/login").data
+    assert client.get("/track").status_code == 200
     assert client.get("/healthz").status_code == 200
 
 

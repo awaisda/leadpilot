@@ -1,10 +1,14 @@
-{% extends "base.html" %}{% block title %}Automation - {{ app_name }}{% endblock %}
+{% extends "base.html" %}{% block title %}Automation — {{ app_name }}{% endblock %}
 {% block body %}
-<h1>Automation events</h1>
-<form class="filters" method="get"><div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for v in ('pending','delivered','failed','rejected') %}<option value="{{ v }}" {% if st==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select></div><button type="submit">Filter</button></form>
-<div class="table-wrap"><table><thead><tr><th>When</th><th>Direction</th><th>Type</th><th>Status</th><th>Attempts</th><th>HTTP</th><th>Error</th><th></th></tr></thead><tbody>
-{% for e in rows %}<tr><td>{{ e.created_at|pkt }}</td><td>{{ e.direction }}</td><td>{{ e.type }}</td><td>{{ e.status }}</td><td>{{ e.attempts }}</td><td>{{ e.http_status or '-' }}</td><td>{{ e.error or '' }}</td>
-<td>{% if current_user.role == 'admin' and e.status == 'failed' and e.direction == 'out' %}<form method="post" action="{{ url_for('ui.automation_retry', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="secondary">Retry</button></form>{% endif %}</td></tr>
-{% else %}<tr><td colspan="8">No events yet.</td></tr>{% endfor %}
+<div class="page-head"><h1>Automation</h1><span class="row"><span class="badge {{ 'leaf' if worker else 'hot' }}">Worker {{ 'online' if worker else 'offline' }}</span><span class="badge {{ 'leaf' if n8n else 'hot' }}">n8n {{ 'online' if n8n else 'offline' }}</span></span></div>
+{% if not n8n %}<p class="alert warn">n8n is not reachable at {{ n8n_url }}. Events wait and retry. In-app notifications still work. Setup: n8n/README.md.</p>{% endif %}
+<ol class="pipe {{ 'live' if worker and n8n }}">
+  <li class="on">Lead arrives</li><li class="{{ 'on' if worker }}">Worker scores it</li><li class="on">Outbox: {{ counts.get('pending', 0) }} waiting</li><li class="{{ 'on' if n8n }}">n8n</li><li class="{{ 'on' if counts.get('delivered') }}">Delivered: {{ counts.get('delivered', 0) }}</li>
+</ol>
+<form class="filters" method="get"><div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for v in ('pending','delivered','failed','rejected') %}<option value="{{ v }}" {% if st==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select></div><button class="btn">Filter</button></form>
+<div class="table-wrap"><table class="cards"><thead><tr><th>When</th><th>Direction</th><th>Type</th><th>Status</th><th>Attempts</th><th>Error</th><th>Action</th></tr></thead><tbody>
+{% for e in rows %}<tr><td data-label="When">{{ e.created_at|pkt }}</td><td data-label="Direction">{{ e.direction }}</td><td data-label="Type">{{ e.type }}</td><td data-label="Status">{{ e.status }}</td><td data-label="Attempts">{{ e.attempts }}</td><td data-label="Error">{{ e.error or '-' }}</td>
+<td data-label="Action">{% if e.status == 'failed' and e.direction == 'out' %}<form method="post" action="{{ url_for('ui.automation_retry', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn ghost sm">Retry</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7">No events yet.</td></tr>{% endfor %}
 </tbody></table></div>
 {% endblock %}

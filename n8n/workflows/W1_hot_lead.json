@@ -1,0 +1,228 @@
+{
+  "name": "LeadPilot W1 hot lead alert",
+  "nodes": [
+    {
+      "id": "add88016-42f7-5ab5-8ee4-957cbcfe24a3",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leadpilot-w1",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "leadpilot-w1"
+    },
+    {
+      "id": "145735b1-db80-573c-8e47-e9a71f8ce388",
+      "name": "Verify HMAC",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// needs NODE_FUNCTION_ALLOW_BUILTIN=crypto and LP_HMAC_SECRET pasted below\nconst crypto = require('crypto');\nconst SECRET = 'PASTE_LP_HMAC_SECRET_HERE';\nconst item = $input.first();\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst h = item.json.headers;\nconst expected = 'v1=' + crypto.createHmac('sha256', SECRET)\n  .update(`${h['x-lp-timestamp']}.${h['x-lp-event-id']}.${raw}`).digest('hex');\nconst got = String(h['x-lp-signature'] || '');\nconst fresh = Math.abs(Date.now() / 1000 - Number(h['x-lp-timestamp'])) <= 300;\nconst ok = fresh && got.length === expected.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected));\nreturn [{ json: { ok, body: ok ? JSON.parse(raw) : {} } }];"
+      }
+    },
+    {
+      "id": "c6298515-1d16-5709-8232-5539cae76535",
+      "name": "Signature ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1c4891b8-0312-53e9-aa69-065137e429dc",
+      "name": "Accept",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "3a84416e-6331-5d29-afdc-f0f15142c271",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        140
+      ],
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 401
+        }
+      }
+    },
+    {
+      "id": "42c686dc-2a96-5d6f-8063-4b632ce12d35",
+      "name": "Hot?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Verify HMAC').item.json.body.lead.label === 'hot' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5a21c08d-33bb-5d11-b4e3-0f47a32029af",
+      "name": "Email owner",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "fromEmail": "leadpilot@localhost",
+        "toEmail": "owner@localhost",
+        "subject": "=HOT lead: {{ $('Verify HMAC').item.json.body.lead.name }} ({{ $('Verify HMAC').item.json.body.lead.score }})",
+        "emailFormat": "text",
+        "text": "={{ $('Verify HMAC').item.json.body.lead.summary }}\nPhone: {{ $('Verify HMAC').item.json.body.lead.phone }}\n{{ $('Verify HMAC').item.json.body.dashboard_url }}",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "name": "mailpit"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify HMAC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify HMAC": {
+      "main": [
+        [
+          {
+            "node": "Signature ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature ok?": {
+      "main": [
+        [
+          {
+            "node": "Accept",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Accept": {
+      "main": [
+        [
+          {
+            "node": "Hot?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot?": {
+      "main": [
+        [
+          {
+            "node": "Email owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "timezone": "Asia/Karachi",
+    "executionOrder": "v1",
+    "errorWorkflow": ""
+  }
+}

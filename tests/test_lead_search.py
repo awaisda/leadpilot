@@ -48,4 +48,4 @@ def test_duplicate_from_another_owner_does_not_leak(admin_client, engine):
         assert lead.public_id not in r.get_data(as_text=True)
         count = s.scalar(sa.select(sa.func.count()).select_from(Activity).where(
             Activity.lead_id == lead_id, Activity.type == "inquiry_added"))
-        assert count == 0
+        assert count == 1  # same company: the repeat message is kept on the lead

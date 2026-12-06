@@ -33,7 +33,7 @@ _ROMAN = {"hai", "hain", "ka", "ki", "ke", "ko", "mujhe", "mujhay", "chahiye", "
           "lagwana", "lagwani", "aap", "mera", "meri", "hamara", "kitna", "kitni", "mein", "main", "nahi",
           "abhi", "jaldi", "hazar", "lakh", "ghar", "dukaan", "aur", "lagwa", "kar", "karen", "kijiye", "ho"}
 _URG = {
-    "immediate": ("urgent", "asap", "immediately", "right away", "today", "jaldi", "fori", "abhi", "aaj", "فوری", "جلدی", "ابھی", "آج"),
+    "immediate": ("urgent", "asap", "immediately", "right away", "today", "this week", "is hafte", "is haftay", "اس ہفتے", "jaldi", "fori", "abhi", "aaj", "فوری", "جلدی", "ابھی", "آج"),
     "within_month": ("this month", "next month", "within a month", "is mahine", "agle mahine", "اس ماہ", "اگلے ماہ"),
     "exploring": ("just looking", "just checking", "information", "info", "price check", "dekh raha", "dekh rahi", "معلومات"),
 }
