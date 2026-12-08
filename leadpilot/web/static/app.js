@@ -67,15 +67,6 @@ document.addEventListener('DOMContentLoaded', () => {
       if (e.key === 'Enter' && e.target.tagName === 'INPUT' && at < steps.length - 1) { e.preventDefault(); next.click(); }
     });
     wizard.addEventListener('submit', () => { setTimeout(() => { send.disabled = true; send.textContent = 'Sending…'; }, 10); });
-    const bill = $('[data-bill]', wizard);
-    const estimate = $('[data-estimate]', wizard);
-    const update = () => {
-      const kw = bill.selectedOptions[0].dataset.kw;
-      estimate.hidden = !kw;
-      if (kw) $('b', estimate).textContent = kw;
-    };
-    bill.addEventListener('change', update);
-    update();
     show();
   }
 

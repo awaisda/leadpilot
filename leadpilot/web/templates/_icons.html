@@ -15,14 +15,21 @@
 {%- endif %}</svg>
 {%- endmacro %}
 {% macro bot(mini=False) -%}
-<span class="noor{{ ' mini' if mini }}" data-noor data-mood="happy"><svg class="noor-svg" viewBox="{{ '28 24 144 160' if mini else '0 0 200 220' }}" aria-hidden="true">
+<span class="noor{{ ' mini' if mini }}" data-noor data-mood="happy"><svg class="noor-svg" viewBox="{{ '28 24 144 160' if mini else '0 0 200 310' }}" aria-hidden="true">
   <defs>
     <linearGradient id="n-hair{{ 'm' if mini }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1226"/><stop offset=".62" stop-color="#2a1a36"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
     <radialGradient id="n-iris{{ 'm' if mini }}" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#ffd1e3"/><stop offset=".45" stop-color="#ff6fa5"/><stop offset="1" stop-color="#b3235f"/></radialGradient>
   </defs>
+  <g data-j="root">
   <path class="n-hairback" fill="url(#n-hair{{ 'm' if mini }})" d="M100 30C52 30 34 70 38 112C40 150 34 176 24 206C52 198 66 184 72 168L128 168C134 184 148 198 176 206C166 176 160 150 162 112C166 70 148 30 100 30Z"/>
-  <g class="n-arm"><path d="M150 190C166 170 174 140 172 112" stroke="#f48fb1" stroke-width="20" stroke-linecap="round" fill="none"/><circle class="n-skin" cx="172" cy="104" r="11"/><path d="M165 98l-3-9M172 96l0-10M179 98l3-9" stroke="#ffe2cf" stroke-width="5" stroke-linecap="round"/></g>
-  <g class="n-body"><path fill="#f48fb1" d="M44 220C46 186 62 170 88 162L112 162C138 170 154 186 156 220Z"/><path fill="#fff6f0" d="M88 162L100 190L112 162Z"/><path fill="#7fd6c2" d="M60 206h80v8H60z" opacity=".85"/><rect class="n-skin" x="90" y="146" width="20" height="20" rx="8"/></g>
+  <g class="n-body">
+    <g transform="translate(86 232)"><g data-j="legL"><path class="n-thigh" d="M0 0V30"/><g transform="translate(0 30)"><g data-j="shinL"><path class="n-shin" d="M0 0V27"/><path class="n-shoe" d="M-9 24q9-6 18 0v7q-9 4-18 0z"/></g></g></g></g><g transform="translate(114 232)"><g data-j="legR"><path class="n-thigh" d="M0 0V30"/><g transform="translate(0 30)"><g data-j="shinR"><path class="n-shin" d="M0 0V27"/><path class="n-shoe" d="M-9 24q9-6 18 0v7q-9 4-18 0z"/></g></g></g></g>
+    <path fill="#f48fb1" d="M74 166Q100 156 126 166L134 212L144 244Q100 256 56 244L66 212Z"/><path fill="#fff6f0" d="M88 162L100 192L112 162Z"/>
+    <path fill="#7fd6c2" d="M65 204h70l2 18H63z"/><path fill="#4ec9a3" d="M92 204h16v18H92z"/>
+    <g fill="#fff" opacity=".75"><circle cx="76" cy="236" r="3"/><circle cx="104" cy="240" r="3"/><circle cx="128" cy="232" r="3"/><circle cx="82" cy="186" r="2.500"/><circle cx="122" cy="188" r="2.500"/></g>
+    <rect class="n-skin" x="90" y="146" width="20" height="20" rx="8"/>
+  </g>
+  <g data-j="neck">
   <g class="n-head">
     <ellipse class="n-skin" cx="100" cy="100" rx="43" ry="48"/>
     <ellipse class="n-blush" cx="68" cy="124" rx="9" ry="5.500"/><ellipse class="n-blush" cx="132" cy="124" rx="9" ry="5.500"/>
@@ -37,6 +44,9 @@
     <path class="n-ahoge" d="M100 38C96 24 106 14 116 16" stroke="#1b1226" stroke-width="4" stroke-linecap="round" fill="none"/>
     <g class="n-bow"><path fill="#4ec9a3" d="M132 46L152 34L150 58ZM132 46L112 36L114 60Z"/><circle cx="132" cy="47" r="5" fill="#2c9b7c"/></g>
     <g class="n-sparkle"><path d="M52 70l3-8 3 8 8 3-8 3-3 8-3-8-8-3z" fill="#ffe27a"/></g>
+  </g>
+  </g>
+  <g transform="translate(74 176)"><g data-j="armL"><path class="n-sleeve" d="M0 0V28"/><g transform="translate(0 30)"><g data-j="foreL"><path class="n-fore" d="M0 0V24"/><path class="n-cuff" d="M-9 -2h18v9h-18z"/><circle class="n-skin" cy="29" r="8"/></g></g></g></g><g transform="translate(126 176)"><g data-j="armR"><path class="n-sleeve" d="M0 0V28"/><g transform="translate(0 30)"><g data-j="foreR"><path class="n-fore" d="M0 0V24"/><path class="n-cuff" d="M-9 -2h18v9h-18z"/><circle class="n-skin" cy="29" r="8"/></g></g></g></g>
   </g>
 </svg><span class="emo-layer" aria-hidden="true"></span></span>
 {%- endmacro %}

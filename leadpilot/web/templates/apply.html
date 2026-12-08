@@ -9,18 +9,27 @@
   <a class="btn" href="{{ url_for('track') }}">Track my order</a>{% endif %}
 </div>
 {% else %}
-<h1>Get a solar quote</h1>
+<div class="quote-head"><h1>Get a solar quote</h1><p class="muted">Three short steps. No account, no payment.</p></div>
 {% if errors %}<div class="alert bad" role="alert" tabindex="-1"><b>Please fix the errors below:</b><ul>{% for k, m in errors.items() %}<li>{{ k|words }}: {{ m }}</li>{% endfor %}</ul></div>{% endif %}
+<div class="quote-shell">
+<aside class="quote-preview">
+  {{ roof() }}
+  <div class="quote-stats" aria-live="polite"><div><b data-q-panels>0</b><span>panels (about)</span></div><div><b data-q-kw>–</b><span>kW system</span></div></div>
+  <p class="muted" data-q-note>Pick your bill and watch the panels land on the roof.</p>
+</aside>
 <form class="card wizard" method="post" action="{{ url_for('apply') }}" data-wizard>
-  <div class="progress" aria-hidden="true"><span></span><span></span><span></span></div>
+  <div class="progress" aria-hidden="true"><span>Place</span><span>Need</span><span>Contact</span></div>
   <fieldset data-step><legend>Your place</legend>
-    <label for="property_type">Property</label>
-    <select id="property_type" name="property_type"><option value="">Not sure</option>{% for v in ('home','shop','factory','farm') %}<option value="{{ v }}" {% if form.get('property_type')==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select>
-    <label for="city">City</label><input id="city" name="city" value="{{ form.get('city','') }}" maxlength="60" placeholder="Lahore / لاہور">
-    <label for="bill_band">Monthly electricity bill (PKR)</label>
-    <select id="bill_band" name="bill_band" data-bill><option value="" data-kw="">Not sure</option>{% for v,t,kw in (('under_10k','Under 10,000','1–3'),('10_20k','10,000 to 20,000','3–5'),('20_40k','20,000 to 40,000','5–10'),('40_80k','40,000 to 80,000','10–15'),('over_80k','Over 80,000','15+')) %}<option value="{{ v }}" data-kw="{{ kw }}" {% if form.get('bill_band')==v %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
-    {{ roof() }}
-    <p class="estimate" data-estimate hidden>Rough estimate: <b></b> kW system. The installer confirms it on site.</p>
+    <p class="q-label" id="l-prop">What is it for?</p>
+    <div class="tiles" role="radiogroup" aria-labelledby="l-prop">
+      {% for v,t,e in (('home','Home','🏠'),('shop','Shop','🏪'),('factory','Factory','🏭'),('farm','Farm','🌾'),('','Not sure','🤔')) %}<label class="tile"><input type="radio" name="property_type" value="{{ v }}" {% if form.get('property_type','')==v %}checked{% endif %}><span aria-hidden="true">{{ e }}</span>{{ t }}</label>{% endfor %}
+    </div>
+    <label for="city">City</label><input id="city" name="city" value="{{ form.get('city','') }}" maxlength="60" placeholder="Lahore / لاہور" list="cities">
+    <datalist id="cities">{% for c in ('Lahore','Karachi','Islamabad','Rawalpindi','Faisalabad','Multan','Peshawar','Quetta','Sialkot','Gujranwala','Hyderabad') %}<option value="{{ c }}">{% endfor %}</datalist>
+    <p class="q-label" id="l-bill">Monthly electricity bill (PKR)</p>
+    <div class="pills" role="radiogroup" aria-labelledby="l-bill" data-bill>
+      {% for v,t,kw in (('under_10k','Under 10,000','1–3'),('10_20k','10–20,000','3–5'),('20_40k','20–40,000','5–10'),('40_80k','40–80,000','10–15'),('over_80k','Over 80,000','15+'),('','Not sure','')) %}<label class="pill"><input type="radio" name="bill_band" value="{{ v }}" data-kw="{{ kw }}" {% if form.get('bill_band','')==v %}checked{% endif %}>{{ t }}</label>{% endfor %}
+    </div>
   </fieldset>
   <fieldset data-step><legend>What you need</legend>
     <label for="message">Tell us in your own words</label>
@@ -35,5 +44,6 @@
   </fieldset>
   <div class="row between"><button type="button" class="btn ghost" data-back hidden>Back</button><button type="button" class="btn" data-next hidden>Next</button><button type="submit" class="btn sun-btn" data-send>Request a call</button></div>
 </form>
+</div>
 {% endif %}
 {% endblock %}

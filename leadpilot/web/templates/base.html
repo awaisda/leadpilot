@@ -58,7 +58,7 @@
   <main class="content" id="main">{% block body %}{% endblock %}</main>
 </div>
 {% if request.endpoint != 'ui.chat' %}
-<button class="fab" type="button" data-bot-open aria-expanded="false" aria-controls="bot-panel" aria-label="Open assistant">{{ bot(true) }}</button>
+<button class="fab" type="button" data-bot-open aria-expanded="false" aria-controls="bot-panel" aria-label="Open assistant. Drag or use arrow keys to move her.">{{ bot() }}<span class="buddy-say" data-noor-line aria-hidden="true"></span></button>
 <section class="bot-panel" id="bot-panel" aria-label="Assistant" hidden>
   <header><span class="bot-avatar">{{ bot(true) }}</span><div><b>Noor</b><small>LeadPilot assistant</small></div>
     <a class="btn ghost sm" href="{{ url_for('ui.chat') }}">Full view</a><button class="icon-btn" type="button" data-bot-close aria-label="Close assistant">✕</button></header>

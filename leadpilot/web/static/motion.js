@@ -119,11 +119,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }, { threshold: 0.3 }).observe(play);
   }
   const bill = $('[data-bill]');
-  const roof = bill && $('[data-roof]', bill.form);
+  const roof = bill && $('[data-roof]');
   if (roof) {
+    const panels = $('[data-q-panels]'), kw = $('[data-q-kw]'), note = $('[data-q-note]');
     const update = () => {
-      const index = bill.selectedIndex - 1;
-      fill(roof, index < 0 ? 0 : BANDS[index][2]);
+      const chosen = $('input:checked', bill);
+      const index = $$('input', bill).indexOf(chosen);
+      const band = chosen && chosen.value ? BANDS[index] : null;
+      fill(roof, band ? [3, 5, 8, 12, 15][index] : 0);
+      panels.textContent = band ? band[2] : 0;
+      kw.textContent = band ? band[1] : '–';
+      note.textContent = band ? 'A rough estimate. The installer confirms it on site.' : 'Pick your bill and watch the panels land on the roof.';
     };
     bill.addEventListener('change', update);
     update();
@@ -161,17 +167,4 @@ document.addEventListener('DOMContentLoaded', () => {
     el.animate([{ opacity: 0, transform: 'translateX(-18px)' }, { opacity: 1, transform: 'none' }],
       { duration: 420, delay: 80 + i * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
   });
-
-  /* Sunny watches the pointer */
-  const eyes = $$('.bot-eyes');
-  if (eyes.length) {
-    document.addEventListener('pointermove', (e) => eyes.forEach((g) => {
-      const box = g.ownerSVGElement.getBoundingClientRect();
-      if (!box.width) return;
-      const dx = e.clientX - (box.left + box.width / 2);
-      const dy = e.clientY - (box.top + box.height / 2);
-      const len = Math.hypot(dx, dy) || 1;
-      $$('circle', g).forEach((c) => { c.style.translate = `${(dx / len) * 1.6}px ${(dy / len) * 1.6}px`; });
-    }), { passive: true });
-  }
 });

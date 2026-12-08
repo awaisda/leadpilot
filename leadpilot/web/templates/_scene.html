@@ -1,18 +1,18 @@
 {# The living sky: motion.js moves the sun, repaints the sky and drives the current. Static noon without JS. #}
 {% macro day() -%}
-<svg class="day-svg" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A house with rooftop solar panels as the sun crosses the sky">
+<svg class="day-svg" viewBox="0 0 1200 640" preserveAspectRatio="xMidYMax meet" role="img" aria-label="A house with rooftop solar panels as the sun crosses the sky">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop data-sky="top" offset="0" stop-color="#3f9ad6"/><stop data-sky="low" offset="1" stop-color="#cfeaf6"/></linearGradient>
+    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="560"><stop data-sky="top" offset="0" stop-color="#3f9ad6"/><stop data-sky="low" offset="1" stop-color="#cfeaf6"/></linearGradient>
     <radialGradient id="glow"><stop offset="0" stop-color="#ffe08a" stop-opacity=".95"/><stop offset="1" stop-color="#ffb81f" stop-opacity="0"/></radialGradient>
     <linearGradient id="cell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d6fb4"/><stop offset="1" stop-color="#0f2d55"/></linearGradient>
   </defs>
-  <rect width="1200" height="640" fill="url(#sky)"/>
+  <rect x="-2400" y="-1600" width="6000" height="2300" fill="url(#sky)"/>
   <g class="stars" data-stars opacity="0">{% for x, y in ((60,60),(150,140),(240,40),(330,110),(430,60),(520,170),(610,50),(700,120),(790,40),(860,160),(950,80),(1040,40),(1110,150),(1170,70),(90,220),(380,200),(680,230),(1000,220)) %}<circle class="star" cx="{{ x }}" cy="{{ y }}" r="2"/>{% endfor %}</g>
   <g data-sun transform="translate(900 130)"><circle r="110" fill="url(#glow)"/><circle data-disc r="46" fill="#ffc933"/></g>
   <g class="cloud"><ellipse cx="0" cy="130" rx="70" ry="22"/><ellipse cx="34" cy="116" rx="42" ry="22"/></g>
   <g class="cloud two"><ellipse cx="0" cy="220" rx="52" ry="16"/><ellipse cx="-20" cy="208" rx="30" ry="16"/></g>
-  <path class="ridge far" d="M0 470Q180 380 380 450T760 440T1200 420V640H0Z"/>
-  <path class="ridge near" d="M0 540Q260 470 520 535T1200 500V640H0Z"/>
+  <path class="ridge far" d="M-2400 470H0Q180 380 380 450T760 440T1200 420H3600V1600H-2400Z"/>
+  <path class="ridge near" d="M-2400 540H0Q260 470 520 535T1200 500H3600V1600H-2400Z"/>
   <g transform="translate(640 330)">
     <path class="h-wall" d="M20 110h320v150H20z"/>
     <path class="h-roof" d="M0 118L90 20h200l70 98z"/>
@@ -26,13 +26,20 @@
 </svg>
 {%- endmacro %}
 {% macro roof() -%}
-<svg class="roof-svg" data-roof viewBox="0 0 520 260" role="img" aria-label="Roof filling with solar panels">
-  <defs><linearGradient id="roofcell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d6fb4"/><stop offset="1" stop-color="#0f2d55"/></linearGradient></defs>
-  <path class="r-slab" d="M10 240L90 20h340l80 220z"/>
-  <g data-roof-panels>{% for r in range(4) %}{% for c in range(8) %}{% set x = 99 - r*17 + c*(40 + r*3.7) %}{% set w = 36 + r*3.7 %}<g class="r-panel"><path fill="url(#roofcell)" d="M{{ x }} {{ 34 + r*50 }}h{{ w }}l-14 44h-{{ w }}z"/><path fill="url(#pv-cells)" opacity=".55" d="M{{ x }} {{ 34 + r*50 }}h{{ w }}l-14 44h-{{ w }}z"/></g>{% endfor %}{% endfor %}</g>
+<svg class="roof-svg" data-roof viewBox="0 0 360 280" role="img" aria-label="Preview of solar panels on your roof">
+  <defs><linearGradient id="q-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9ad6"/><stop offset="1" stop-color="#cfeaf6"/></linearGradient></defs>
+  <rect width="360" height="280" fill="url(#q-sky)"/>
+  <g class="q-sun"><circle cx="312" cy="46" r="46" fill="url(#sun-glow)"/><circle cx="312" cy="46" r="17" fill="#ffc933"/></g>
+  <g class="q-cloud"><ellipse cx="60" cy="40" rx="30" ry="10"/><ellipse cx="76" cy="32" rx="18" ry="10"/></g>
+  <rect y="248" width="360" height="32" fill="#5f9c4d"/>
+  <rect x="45" y="186" width="270" height="68" fill="#f3e3c2"/>
+  <rect class="q-win" x="72" y="200" width="46" height="34" rx="3"/><rect class="q-win" x="242" y="200" width="46" height="34" rx="3"/>
+  <rect x="164" y="204" width="32" height="50" rx="3" fill="#7a4a2e"/>
+  <path d="M18 192L58 66h244l40 126z" fill="#9c4a30"/><path d="M18 192h324v6H18z" fill="#7c3823"/>
+  {% for i in range(15) %}{% set row = 2 - i // 5 %}{% set x = 68 + (i % 5)*45 %}{% set y = 78 + row*35 %}<rect class="ghost" x="{{ x }}" y="{{ y }}" width="43" height="31" rx="2"/>{% endfor %}
+  {% for i in range(15) %}{% set row = 2 - i // 5 %}{% set x = 68 + (i % 5)*45 %}{% set y = 78 + row*35 %}<g class="r-panel"><use href="#pv" x="{{ x }}" y="{{ y }}" width="43" height="31"/></g>{% endfor %}
 </svg>
 {%- endmacro %}
-
 {# The install scene: install.js walks the installer up the ladder one panel at a time, then wires the battery and the house. Final state without JS. #}
 {% macro install() -%}
 <div class="install" data-install>
@@ -58,13 +65,19 @@
   <g class="battery"><rect x="650" y="205" width="40" height="75" rx="5" fill="#2f3b4a"/><rect x="662" y="199" width="16" height="8" rx="2" fill="#5b6b7d"/><rect class="bar" data-bar x="656" y="262" width="28" height="9" rx="2"/><rect class="bar" data-bar x="656" y="249" width="28" height="9" rx="2"/><rect class="bar" data-bar x="656" y="236" width="28" height="9" rx="2"/><rect class="bar" data-bar x="656" y="223" width="28" height="9" rx="2"/><path class="bolt" d="M672 226l-8 12h6l-3 10 9-13h-6z"/></g>
   <text class="hud-l" x="670" y="300" text-anchor="middle">Battery</text>
   <g class="truck"><rect x="14" y="236" width="98" height="34" rx="3" fill="#5d6b7a"/><path d="M112 270v-48h26l14 20v28z" fill="#f2f4f6"/><path d="M120 228h14l8 12h-22z" fill="#9fd0f2"/><rect class="stk" data-stk x="22" y="230" width="72" height="4" rx="1"/><rect class="stk" data-stk x="22" y="225" width="72" height="4" rx="1"/><rect class="stk" data-stk x="22" y="220" width="72" height="4" rx="1"/><rect class="stk" data-stk x="22" y="215" width="72" height="4" rx="1"/><rect class="stk" data-stk x="22" y="210" width="72" height="4" rx="1"/><rect class="stk" data-stk x="22" y="205" width="72" height="4" rx="1"/><circle cx="42" cy="272" r="11" fill="#222"/><circle cx="42" cy="272" r="4" fill="#bbb"/><circle cx="130" cy="272" r="11" fill="#222"/><circle cx="130" cy="272" r="4" fill="#bbb"/></g>
-  <g class="man" data-man><g class="man-in" data-face>
-    <rect class="leg leg-a" x="-4" y="-27" width="7" height="27" rx="3.500"/><rect class="leg leg-b" x="-3" y="-27" width="7" height="27" rx="3.500"/>
-    <rect class="torso" x="-10" y="-54" width="20" height="30" rx="6"/><path class="vest" d="M-10 -40h20v6h-20z"/>
-    <circle class="head" cy="-62" r="8.500"/><path class="hat" d="M-10 -64a10 10 0 0120 0z"/><rect class="hat" x="-11" y="-65" width="22" height="3" rx="1.500"/>
-    <g data-carry class="carry"><use href="#pv" x="4" y="-62" width="46" height="28" transform="rotate(-14 4 -62)"/></g>
-    <path class="arm" d="M2 -48l16 8" />
-  </g></g>
+  <g class="man" data-man>
+    <ellipse class="shadow" cy="1" rx="15" ry="3.500"/>
+    <g data-face><g data-j="body"><g transform="translate(0 -31)">
+      <g transform="translate(0 -20)"><g data-j="armB"><path class="sleeve B" d="M0 0V11"/><g transform="translate(0 11)"><g data-j="elbowB"><path class="fore B" d="M0 0V9"/><circle class="hand" cy="11" r="2.800"/></g></g></g></g><g data-j="hipB"><path class="thigh B" d="M0 0V15"/><g transform="translate(0 15)"><g data-j="kneeB"><path class="shin B" d="M0 0V13"/><path class="boot" d="M-3.500 12h7q5 0 5 4.500h-12z"/></g></g></g><g data-j="hipF"><path class="thigh F" d="M0 0V15"/><g transform="translate(0 15)"><g data-j="kneeF"><path class="shin F" d="M0 0V13"/><path class="boot" d="M-3.500 12h7q5 0 5 4.500h-12z"/></g></g></g>
+      <path class="torso" d="M-8 2L-9 -19Q-8 -25 0 -25Q8 -25 9 -19L8 2Z"/><path class="vest" d="M-8.800 -14h17.600v4h-17.600zM-8.300 -6h16.600v3h-16.600z"/><rect class="belt" x="-8.500" y="0" width="17" height="4" rx="1.500"/>
+      <g data-j="neck"><circle class="head" cx="0" cy="-33" r="8.500"/>
+        <g class="face"><circle cx="3.500" cy="-34" r="1.300"/><path d="M2 -29.500q2.500 2 5 0"/></g>
+        <path class="hair" d="M-8.500 -34q0 9 5 8l1-8z"/>
+        <path class="hat" d="M-9.500 -36a9.500 9.500 0 0119 0z"/><rect class="hat" x="-10.500" y="-37.500" width="23" height="3" rx="1.500"/></g>
+      <g data-carry class="carry"><use href="#pv" x="-25" y="-71" width="52" height="31" transform="rotate(-6 0 -56)"/></g>
+      <g transform="translate(0 -20)"><g data-j="armF"><path class="sleeve F" d="M0 0V11"/><g transform="translate(0 11)"><g data-j="elbowF"><path class="fore F" d="M0 0V9"/><circle class="hand" cy="11" r="2.800"/></g></g></g></g>
+    </g></g></g>
+  </g>
   <g class="hud" data-hud><rect x="236" y="12" width="150" height="46" rx="12"/><text class="hud-l" x="250" y="30">Solar output</text><text class="hud-v" x="250" y="50" data-kw>0.0 kW</text></g>
   <g data-sparks></g>
 </svg>
