@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% from "_icons.html" import bot %}{% block title %}Assistant — {{ app_name }}{% endblock %}
 {% block body %}
-<div class="page-head"><div class="bot-title"><span class="bot-avatar big">{{ bot() }}</span><div><h1>Sunny</h1>
+<div class="page-head"><div class="bot-title"><span class="bot-avatar big">{{ bot() }}</span><div><h1>Noor</h1>
+  <p class="noor-line" data-noor-line role="status">Assalam-o-alaikum! Main Noor hun. Leads ke bare mein poochiye 😊</p>
   <p class="muted">{{ 'AI mode: the model only reads your question, the app reads the database.' if ai_ready else 'Offline mode: add CHAT_API_KEY in .env to enable AI understanding.' }}</p></div></div>
   <form method="post" action="{{ url_for('ui.chat_clear') }}" data-confirm="Delete your whole chat history?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn ghost sm">Clear history</button></form></div>
 <section class="card chat-full">{% include "_chatbox.html" %}</section>

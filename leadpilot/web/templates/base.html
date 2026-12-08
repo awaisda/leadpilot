@@ -15,9 +15,12 @@
 <script src="{{ url_for('static', filename='htmx.min.js') }}" defer></script>
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 <script src="{{ url_for('static', filename='motion.js') }}" defer></script>
+<script src="{{ url_for('static', filename='install.js') }}" defer></script>
+<script src="{{ url_for('static', filename='noor.js') }}" defer></script>
 {% block head_extra %}{% endblock %}
 </head>
 <body class="{{ 'staff' if current_user.is_authenticated else 'guest' }}" hx-headers='{"X-CSRFToken": "{{ csrf_token() }}"}'>
+{% include "_defs.html" %}
 <a class="skip" href="#main">Skip to content</a>
 {% block shell %}
 {% if current_user.is_authenticated %}
@@ -55,9 +58,9 @@
   <main class="content" id="main">{% block body %}{% endblock %}</main>
 </div>
 {% if request.endpoint != 'ui.chat' %}
-<button class="fab" type="button" data-bot-open aria-expanded="false" aria-controls="bot-panel" aria-label="Open assistant">{{ bot() }}</button>
+<button class="fab" type="button" data-bot-open aria-expanded="false" aria-controls="bot-panel" aria-label="Open assistant">{{ bot(true) }}</button>
 <section class="bot-panel" id="bot-panel" aria-label="Assistant" hidden>
-  <header><span class="bot-avatar">{{ bot() }}</span><div><b>Sunny</b><small>LeadPilot assistant</small></div>
+  <header><span class="bot-avatar">{{ bot(true) }}</span><div><b>Noor</b><small>LeadPilot assistant</small></div>
     <a class="btn ghost sm" href="{{ url_for('ui.chat') }}">Full view</a><button class="icon-btn" type="button" data-bot-close aria-label="Close assistant">✕</button></header>
   {% with history=[] %}{% include "_chatbox.html" %}{% endwith %}
 </section>

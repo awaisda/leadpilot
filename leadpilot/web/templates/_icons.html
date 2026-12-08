@@ -14,11 +14,29 @@
 {%- elif name == 'sun' %}<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>
 {%- endif %}</svg>
 {%- endmacro %}
-{% macro bot() -%}
-<svg class="bot-face" viewBox="0 0 48 48" aria-hidden="true">
-  <g class="bot-rays"><path d="M24 2v6M24 40v6M2 24h6M40 24h6M8.500 8.500l4 4M35.500 35.500l4 4M39.500 8.500l-4 4M12.500 35.500l-4 4"/></g>
-  <circle class="bot-head" cx="24" cy="24" r="13"/>
-  <g class="bot-eyes"><circle cx="19.500" cy="22" r="2"/><circle cx="28.500" cy="22" r="2"/></g>
-  <path class="bot-mouth" d="M19 29q5 4 10 0"/>
-</svg>
+{% macro bot(mini=False) -%}
+<span class="noor{{ ' mini' if mini }}" data-noor data-mood="happy"><svg class="noor-svg" viewBox="{{ '28 24 144 160' if mini else '0 0 200 220' }}" aria-hidden="true">
+  <defs>
+    <linearGradient id="n-hair{{ 'm' if mini }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1226"/><stop offset=".62" stop-color="#2a1a36"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
+    <radialGradient id="n-iris{{ 'm' if mini }}" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#ffd1e3"/><stop offset=".45" stop-color="#ff6fa5"/><stop offset="1" stop-color="#b3235f"/></radialGradient>
+  </defs>
+  <path class="n-hairback" fill="url(#n-hair{{ 'm' if mini }})" d="M100 30C52 30 34 70 38 112C40 150 34 176 24 206C52 198 66 184 72 168L128 168C134 184 148 198 176 206C166 176 160 150 162 112C166 70 148 30 100 30Z"/>
+  <g class="n-arm"><path d="M150 190C166 170 174 140 172 112" stroke="#f48fb1" stroke-width="20" stroke-linecap="round" fill="none"/><circle class="n-skin" cx="172" cy="104" r="11"/><path d="M165 98l-3-9M172 96l0-10M179 98l3-9" stroke="#ffe2cf" stroke-width="5" stroke-linecap="round"/></g>
+  <g class="n-body"><path fill="#f48fb1" d="M44 220C46 186 62 170 88 162L112 162C138 170 154 186 156 220Z"/><path fill="#fff6f0" d="M88 162L100 190L112 162Z"/><path fill="#7fd6c2" d="M60 206h80v8H60z" opacity=".85"/><rect class="n-skin" x="90" y="146" width="20" height="20" rx="8"/></g>
+  <g class="n-head">
+    <ellipse class="n-skin" cx="100" cy="100" rx="43" ry="48"/>
+    <ellipse class="n-blush" cx="68" cy="124" rx="9" ry="5.500"/><ellipse class="n-blush" cx="132" cy="124" rx="9" ry="5.500"/>
+    {% for cx in (77, 123) %}<g class="n-eye" transform="translate({{ cx }} 106)">
+      <g class="e-open"><ellipse class="n-sclera" rx="14" ry="16"/><g class="n-look"><ellipse rx="10.500" ry="14" fill="url(#n-iris{{ 'm' if mini }})"/><ellipse rx="4.500" ry="8" fill="#4a1230"/><circle cx="-3.500" cy="-6" r="3.800" fill="#fff"/><circle cx="3.500" cy="5" r="1.800" fill="#fff"/></g><rect class="n-lid" x="-16" y="-18" width="32" height="34"/><path class="n-lash" d="M-15 -4C-12 -16 12 -17 15 -4"/></g>
+      <path class="e-happy" d="M-12 4C-8 -8 8 -8 12 4"/>
+    </g>{% endfor %}
+    <path class="n-brow b-l" d="M62 82q14-8 26-2"/><path class="n-brow b-r" d="M112 80q12-6 26 2"/>
+    <g class="n-mouth" transform="translate(100 138)"><path class="m-smile" d="M-9 0q9 9 18 0"/><path class="m-open" d="M-9 -1q9 16 18 0z"/><ellipse class="m-o" rx="4.500" ry="6"/><path class="m-sad" d="M-8 4q8-8 16 0"/></g>
+    <path class="n-hair" fill="#1b1226" d="M55 100C48 56 74 36 100 36C128 36 152 56 145 100C140 78 130 66 118 62C114 80 106 88 100 90C94 88 86 80 82 62C70 66 60 78 55 100Z"/>
+    <path class="n-hair" fill="#1b1226" d="M56 96C50 130 54 160 64 182C68 152 68 122 64 96ZM144 96C150 130 146 160 136 182C132 152 132 122 136 96Z"/>
+    <path class="n-ahoge" d="M100 38C96 24 106 14 116 16" stroke="#1b1226" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <g class="n-bow"><path fill="#4ec9a3" d="M132 46L152 34L150 58ZM132 46L112 36L114 60Z"/><circle cx="132" cy="47" r="5" fill="#2c9b7c"/></g>
+    <g class="n-sparkle"><path d="M52 70l3-8 3 8 8 3-8 3-3 8-3-8-8-3z" fill="#ffe27a"/></g>
+  </g>
+</svg><span class="emo-layer" aria-hidden="true"></span></span>
 {%- endmacro %}

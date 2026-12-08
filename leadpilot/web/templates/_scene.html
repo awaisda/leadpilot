@@ -29,6 +29,45 @@
 <svg class="roof-svg" data-roof viewBox="0 0 520 260" role="img" aria-label="Roof filling with solar panels">
   <defs><linearGradient id="roofcell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d6fb4"/><stop offset="1" stop-color="#0f2d55"/></linearGradient></defs>
   <path class="r-slab" d="M10 240L90 20h340l80 220z"/>
-  <g data-roof-panels>{% for r in range(4) %}{% for c in range(8) %}<path class="r-panel" fill="url(#roofcell)" d="M{{ 99 - r*17 + c*(40 + r*3.7) }} {{ 34 + r*50 }}h{{ 36 + r*3.7 }}l-14 44h-{{ 36 + r*3.7 }}z"/>{% endfor %}{% endfor %}</g>
+  <g data-roof-panels>{% for r in range(4) %}{% for c in range(8) %}{% set x = 99 - r*17 + c*(40 + r*3.7) %}{% set w = 36 + r*3.7 %}<g class="r-panel"><path fill="url(#roofcell)" d="M{{ x }} {{ 34 + r*50 }}h{{ w }}l-14 44h-{{ w }}z"/><path fill="url(#pv-cells)" opacity=".55" d="M{{ x }} {{ 34 + r*50 }}h{{ w }}l-14 44h-{{ w }}z"/></g>{% endfor %}{% endfor %}</g>
 </svg>
+{%- endmacro %}
+
+{# The install scene: install.js walks the installer up the ladder one panel at a time, then wires the battery and the house. Final state without JS. #}
+{% macro install() -%}
+<div class="install" data-install>
+<svg class="install-svg" viewBox="0 0 720 340" role="img" aria-label="An installer carries solar panels up a ladder one by one, connects them to a battery, and electricity flows into the house.">
+  <defs>
+    <linearGradient id="isky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4aa3e0"/><stop offset="1" stop-color="#d8efff"/></linearGradient>
+    <linearGradient id="iwall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3e3c8"/><stop offset="1" stop-color="#e2cba5"/></linearGradient>
+    <linearGradient id="iroof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b4573a"/><stop offset="1" stop-color="#8a3d27"/></linearGradient>
+    <radialGradient id="ilamp"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="720" height="340" fill="url(#isky)"/>
+  <g class="i-sun"><circle cx="90" cy="64" r="70" fill="url(#sun-glow)"/><g class="i-rays"><path d="M90 14v-12M90 114v12M40 64h-12M140 64h12M55 29l-8-8M125 99l8 8M125 29l8-8M55 99l-8 8"/></g><circle cx="90" cy="64" r="26" fill="#ffc933"/></g>
+  <g class="i-cloud"><ellipse cx="500" cy="34" rx="44" ry="14"/><ellipse cx="524" cy="24" rx="26" ry="14"/></g>
+  <rect y="280" width="720" height="60" fill="#7fae5b"/><rect y="280" width="720" height="5" fill="#6a9a49"/>
+  <polygon points="385,170 655,170 620,70 420,70" fill="url(#iroof)"/>
+  <rect x="400" y="170" width="240" height="110" fill="url(#iwall)"/>
+  <rect class="win" x="440" y="192" width="60" height="44" rx="3"/><circle class="lamp" cx="470" cy="206" r="34" fill="url(#ilamp)"/><path class="win-bar" d="M470 192v44M440 214h60"/>
+  <path class="wire wire-b" d="M650 250H470V236" pathLength="100"/><path class="flow flow-b" d="M650 250H470V236"/>
+  <rect x="566" y="214" width="34" height="66" rx="3" fill="#7a4a2e"/><circle cx="592" cy="248" r="2.4" fill="#f2c14e"/>
+  <g class="ladder"><path d="M360 282L390 168M376 282L406 168" /><path d="M364 266h16M368 248h16M372 230h16M376 212h16M380 194h16M384 176h16"/></g>
+  <g class="slot" data-slot data-cx="456" data-cy="138"><use href="#pv" x="427" y="121" width="58" height="35"/><svg x="427" y="121" width="58" height="35" overflow="hidden"><rect class="sheen" x="-24" y="-2" width="14" height="40"/></svg></g><g class="slot" data-slot data-cx="520" data-cy="138"><use href="#pv" x="491" y="121" width="58" height="35"/><svg x="491" y="121" width="58" height="35" overflow="hidden"><rect class="sheen" x="-24" y="-2" width="14" height="40"/></svg></g><g class="slot" data-slot data-cx="584" data-cy="138"><use href="#pv" x="555" y="121" width="58" height="35"/><svg x="555" y="121" width="58" height="35" overflow="hidden"><rect class="sheen" x="-24" y="-2" width="14" height="40"/></svg></g><g class="slot" data-slot data-cx="456" data-cy="97"><use href="#pv" x="427" y="80" width="58" height="35"/><svg x="427" y="80" width="58" height="35" overflow="hidden"><rect class="sheen" x="-24" y="-2" width="14" height="40"/></svg></g><g class="slot" data-slot data-cx="520" data-cy="97"><use href="#pv" x="491" y="80" width="58" height="35"/><svg x="491" y="80" width="58" height="35" overflow="hidden"><rect class="sheen" x="-24" y="-2" width="14" height="40"/></svg></g><g class="slot" data-slot data-cx="584" data-cy="97"><use href="#pv" x="555" y="80" width="58" height="35"/><svg x="555" y="80" width="58" height="35" overflow="hidden"><rect class="sheen" x="-24" y="-2" width="14" height="40"/></svg></g>
+  <path class="wire wire-a" d="M613 100H670V205" pathLength="100"/><path class="flow flow-a" d="M613 100H670V205"/>
+  <g class="battery"><rect x="650" y="205" width="40" height="75" rx="5" fill="#2f3b4a"/><rect x="662" y="199" width="16" height="8" rx="2" fill="#5b6b7d"/><rect class="bar" data-bar x="656" y="262" width="28" height="9" rx="2"/><rect class="bar" data-bar x="656" y="249" width="28" height="9" rx="2"/><rect class="bar" data-bar x="656" y="236" width="28" height="9" rx="2"/><rect class="bar" data-bar x="656" y="223" width="28" height="9" rx="2"/><path class="bolt" d="M672 226l-8 12h6l-3 10 9-13h-6z"/></g>
+  <text class="hud-l" x="670" y="300" text-anchor="middle">Battery</text>
+  <g class="truck"><rect x="14" y="236" width="98" height="34" rx="3" fill="#5d6b7a"/><path d="M112 270v-48h26l14 20v28z" fill="#f2f4f6"/><path d="M120 228h14l8 12h-22z" fill="#9fd0f2"/><rect class="stk" data-stk x="22" y="230" width="72" height="4" rx="1"/><rect class="stk" data-stk x="22" y="225" width="72" height="4" rx="1"/><rect class="stk" data-stk x="22" y="220" width="72" height="4" rx="1"/><rect class="stk" data-stk x="22" y="215" width="72" height="4" rx="1"/><rect class="stk" data-stk x="22" y="210" width="72" height="4" rx="1"/><rect class="stk" data-stk x="22" y="205" width="72" height="4" rx="1"/><circle cx="42" cy="272" r="11" fill="#222"/><circle cx="42" cy="272" r="4" fill="#bbb"/><circle cx="130" cy="272" r="11" fill="#222"/><circle cx="130" cy="272" r="4" fill="#bbb"/></g>
+  <g class="man" data-man><g class="man-in" data-face>
+    <rect class="leg leg-a" x="-4" y="-27" width="7" height="27" rx="3.500"/><rect class="leg leg-b" x="-3" y="-27" width="7" height="27" rx="3.500"/>
+    <rect class="torso" x="-10" y="-54" width="20" height="30" rx="6"/><path class="vest" d="M-10 -40h20v6h-20z"/>
+    <circle class="head" cy="-62" r="8.500"/><path class="hat" d="M-10 -64a10 10 0 0120 0z"/><rect class="hat" x="-11" y="-65" width="22" height="3" rx="1.500"/>
+    <g data-carry class="carry"><use href="#pv" x="4" y="-62" width="46" height="28" transform="rotate(-14 4 -62)"/></g>
+    <path class="arm" d="M2 -48l16 8" />
+  </g></g>
+  <g class="hud" data-hud><rect x="236" y="12" width="150" height="46" rx="12"/><text class="hud-l" x="250" y="30">Solar output</text><text class="hud-v" x="250" y="50" data-kw>0.0 kW</text></g>
+  <g data-sparks></g>
+</svg>
+<p class="install-cap"><span data-step role="status" aria-live="polite">Installer is on the way with panel 1 of 6</span><button class="btn ghost sm" type="button" data-replay>Replay</button></p>
+</div>
 {%- endmacro %}

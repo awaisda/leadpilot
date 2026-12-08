@@ -112,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const toggle = (open) => {
       panel.hidden = !open;
       fab.setAttribute('aria-expanded', String(open));
-      if (open) $('[data-chat-input]', panel).focus(); else fab.focus();
+      if (open) { $('[data-chat-input]', panel).focus(); window.Noor && window.Noor.hello(); } else fab.focus();
     };
     fab.addEventListener('click', () => toggle(panel.hidden));
     $('[data-bot-close]', panel).addEventListener('click', () => toggle(false));
@@ -217,6 +217,7 @@ document.addEventListener('DOMContentLoaded', () => {
     submit.disabled = pending;
     input.readOnly = pending;
     faces.forEach((f) => f.classList.toggle('thinking', pending));
+    if (window.Noor) window.Noor.think(pending);
   };
 
   async function ask(question) {
@@ -246,10 +247,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const row = message('assistant', data.text);
       data.cards.forEach((c) => row.appendChild(card(c)));
       status.textContent = data.note || (data.mode === 'ai' ? 'AI mode' : 'Offline mode');
+      if (window.Noor) window.Noor.reply(data.text || '', question, data);
     } catch (error) {
       typing.remove();
       mine.remove();
       input.value = question;
+      if (window.Noor) window.Noor.sad();
       status.textContent = error.name === 'AbortError' ? 'Jawab mein bohat der lag gayi.' : error.message;
     } finally {
       clearTimeout(timer);

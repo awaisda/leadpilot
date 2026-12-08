@@ -3,9 +3,9 @@
 {% set ext = an.extraction if an else {} %}
 {% set csrf = csrf_token() %}
 <p><a href="{{ url_for('ui.leads') }}">← Back to leads</a></p>
-<div class="page-head"><div><h1>{{ lead.name }}</h1>
+<div class="page-head"><div class="row">{% if lead.analysis_state != 'pending' %}<svg class="ring" data-ring="{{ lead.score }}" viewBox="0 0 64 64" role="img" aria-label="Score {{ lead.score }} out of 100"><circle class="rt" cx="32" cy="32" r="28"/><circle class="rv" cx="32" cy="32" r="28"/><text x="32" y="39" text-anchor="middle">{{ lead.score }}</text></svg>{% endif %}<div><h1>{{ lead.name }}</h1>
   <p class="row">{% if lead.analysis_state == 'pending' %}<span class="badge wait">Analysing</span>{% else %}<span class="badge {{ lead.label }}">{{ lead.label|capitalize }} {{ lead.score }}</span>{% endif %}
-  <span class="badge">{{ lead.status|capitalize }}</span>{% if lead.needs_review %}<span class="badge review">Needs review</span>{% endif %}</p></div>
+  <span class="badge">{{ lead.status|capitalize }}</span>{% if lead.needs_review %}<span class="badge review">Needs review</span>{% endif %}</p></div></div>
   <div class="row"><a class="btn" href="tel:{{ lead.phone_e164 }}">Call</a><a class="btn leaf-btn" href="https://wa.me/{{ lead.phone_e164[1:] }}" target="_blank" rel="noopener">WhatsApp</a></div></div>
 {% if error %}<p class="alert bad" role="alert">{{ error }}</p>{% endif %}
 {% if not editable %}<div class="alert warn">This lead is in the open pool.

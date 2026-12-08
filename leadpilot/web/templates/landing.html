@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_scene.html" import day, roof %}{% block title %}LeadPilot — Solar for your home and business{% endblock %}
+{% extends "base.html" %}{% from "_scene.html" import day, install %}{% block title %}LeadPilot — Solar for your home and business{% endblock %}
 {% block public_body %}
 <section class="sky-hero" data-day>
   {{ day() }}
@@ -23,7 +23,7 @@
     <p class="muted">A rough guide only. The installer confirms the size on site.</p>
     <a class="btn" href="{{ url_for('apply') }}">Get a free quote</a>
   </div>
-  {{ roof() }}
+  {{ install() }}
 </section>
 <section class="steps-band">
   <h2>How your order moves</h2>
