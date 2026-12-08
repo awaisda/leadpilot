@@ -14,24 +14,26 @@
     },
     {
       "id": "8c28a96e-a352-573f-90c8-445a8c7a803f",
-      "name": "Email maintainer",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
+      "name": "Report error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         220,
         0
       ],
       "parameters": {
-        "fromEmail": "leadpilot@localhost",
-        "toEmail": "owner@localhost",
-        "subject": "=LeadPilot workflow failed: {{ $json.workflow.name }}",
-        "emailFormat": "text",
-        "text": "=Node: {{ $json.execution.lastNodeExecuted }}\n{{ $json.execution.error.message }}",
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/internal/notify",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ kind: 'error', detail: $json.workflow.name + ' / ' + $json.execution.lastNodeExecuted + ': ' + $json.execution.error.message }) }}",
         "options": {}
       },
       "credentials": {
-        "smtp": {
-          "name": "mailpit"
+        "httpHeaderAuth": {
+          "name": "lp-internal"
         }
       }
     }
@@ -41,7 +43,7 @@
       "main": [
         [
           {
-            "node": "Email maintainer",
+            "node": "Report error",
             "type": "main",
             "index": 0
           }

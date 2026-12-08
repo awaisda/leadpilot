@@ -28,3 +28,6 @@ venv/
 tools/
 .mypy_cache/
 
+
+# local n8n database (holds credentials and the signing secret)
+data/n8n/

@@ -56,6 +56,14 @@ def register(app, ui, limiter):
             ev.status, ev.attempts, ev.next_attempt_at, ev.locked_until, ev.error = "pending", 0, 0.0, None, None
         return redirect(url_for("ui.automation"))
 
+    @ui.post("/automation/retry-failed")
+    @admin_required
+    def automation_retry_all():
+        with write_session(lp().engine) as s:
+            s.execute(sa.update(WebhookEvent).where(WebhookEvent.direction == "out", WebhookEvent.status == "failed")
+                      .values(status="pending", attempts=0, next_attempt_at=0.0, locked_until=None, error=None))
+        return redirect(url_for("ui.automation"))
+
     @ui.route("/settings", methods=["GET", "POST"])
     @admin_required
     def settings_page():

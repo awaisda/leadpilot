@@ -92,23 +92,25 @@
     {
       "id": "2441b9eb-09c3-5261-bf31-651bada8c845",
       "name": "Email customer",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         880,
         -100
       ],
       "parameters": {
-        "fromEmail": "leadpilot@localhost",
-        "toEmail": "={{ $json.email }}",
-        "subject": "Your solar enquiry",
-        "emailFormat": "text",
-        "text": "=Assalam-o-alaikum {{ $json.name }},\nDo you have any questions about your solar enquiry? Reply to this email, or reply STOP to opt out.",
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/internal/notify",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ kind: 'followup', public_id: $json.public_id }) }}",
         "options": {}
       },
       "credentials": {
-        "smtp": {
-          "name": "mailpit"
+        "httpHeaderAuth": {
+          "name": "lp-internal"
         }
       }
     },

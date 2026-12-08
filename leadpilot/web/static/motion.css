@@ -262,3 +262,7 @@ body.staff .lead-card:hover { transform: translateY(-3px) rotate(-.4deg); }
   .quote-preview > p { display: none; }
   .quote-stats { margin: 6px 0 0; } .quote-stats div { padding: 4px 10px; display: flex; align-items: baseline; gap: 8px; } .quote-stats b { font-size: 1.3rem; }
 }
+
+.auto-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.auto-card { margin: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.auto-card p { margin: 0; font-size: .85rem; }

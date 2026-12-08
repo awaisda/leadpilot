@@ -23,7 +23,7 @@
     },
     {
       "id": "43a8e4de-3f7c-5a9d-a3ff-585d9404549a",
-      "name": "Digest",
+      "name": "Send digest",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -31,37 +31,18 @@
         0
       ],
       "parameters": {
-        "url": "http://127.0.0.1:8000/api/internal/digest",
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/internal/notify",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ kind: 'digest' }) }}",
         "options": {}
       },
       "credentials": {
         "httpHeaderAuth": {
           "name": "lp-internal"
-        }
-      }
-    },
-    {
-      "id": "2ef839ef-14cc-582b-8e5e-42eba3281804",
-      "name": "Email digest",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
-      "position": [
-        440,
-        0
-      ],
-      "parameters": {
-        "fromEmail": "leadpilot@localhost",
-        "toEmail": "owner@localhost",
-        "subject": "={{ $json.subject }}",
-        "emailFormat": "text",
-        "text": "={{ $json.text }}",
-        "options": {}
-      },
-      "credentials": {
-        "smtp": {
-          "name": "mailpit"
         }
       }
     }
@@ -71,18 +52,7 @@
       "main": [
         [
           {
-            "node": "Digest",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Digest": {
-      "main": [
-        [
-          {
-            "node": "Email digest",
+            "node": "Send digest",
             "type": "main",
             "index": 0
           }

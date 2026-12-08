@@ -197,7 +197,7 @@ class Worker:
             s.execute(sa.update(WebhookEvent).where(WebhookEvent.id == ev["id"]).values(**vals))
             if status == "delivered":
                 s.add(Activity(lead_id=ev["lead_id"], type="n8n_notified", actor="system", payload={"http": http_status}))
-        log.info("event %s -> %s (http %s)", ev["event_id"][:8], status, http_status)
+        log.info("event %s -> %s (%s)", ev["event_id"][:8], status, err or f"http {http_status}")
         return True
 
     # ---- built-in automation (works even when n8n is not running) --------------------------
@@ -220,6 +220,22 @@ class Worker:
                     notify(s, lead.owner_id, f"Call now: {lead.name} is waiting", lead)
                 s.add(Activity(lead_id=lead.id, type="sla_alert", actor="system", payload={}))
 
+    def revive_events(self) -> None:
+        """Events that failed or are waiting because n8n was switched off go out as soon as it answers."""
+        lost = sa.and_(WebhookEvent.direction == "out", WebhookEvent.status.in_(("failed", "pending")), WebhookEvent.error == "ConnectError")
+        with read_session(self.engine) as s:
+            if not s.scalar(sa.select(WebhookEvent.id).where(lost).limit(1)):
+                return
+        try:
+            if self.http.get(f"{self.s.n8n_base_url}/healthz", timeout=2.0).status_code != 200:
+                return
+        except httpx.HTTPError:
+            return
+        with write_session(self.engine) as s:
+            n = s.execute(sa.update(WebhookEvent).where(lost).values(status="pending", attempts=0, next_attempt_at=0.0,
+                                                                      locked_until=None, error=None)).rowcount
+        log.info("n8n is back: %s event(s) queued again", n)
+
     def send_mail(self) -> None:
         if not mail.configured(self.s) or time.monotonic() < getattr(self, "_mail_after", 0):
             return
@@ -234,6 +250,7 @@ class Worker:
         if time.monotonic() >= getattr(self, "_next_chores", 0):
             self._next_chores = time.monotonic() + 30
             self.housekeeping()
+            self.revive_events()
             self.send_mail()
         did = self.process_one_job()
         did = self.deliver_one_event() or did

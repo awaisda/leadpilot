@@ -133,24 +133,51 @@
     },
     {
       "id": "5a21c08d-33bb-5d11-b4e3-0f47a32029af",
-      "name": "Email owner",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
+      "name": "Alert owner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         1100,
         -100
       ],
       "parameters": {
-        "fromEmail": "leadpilot@localhost",
-        "toEmail": "owner@localhost",
-        "subject": "=HOT lead: {{ $('Verify HMAC').item.json.body.lead.name }} ({{ $('Verify HMAC').item.json.body.lead.score }})",
-        "emailFormat": "text",
-        "text": "={{ $('Verify HMAC').item.json.body.lead.summary }}\nPhone: {{ $('Verify HMAC').item.json.body.lead.phone }}\n{{ $('Verify HMAC').item.json.body.dashboard_url }}",
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/internal/notify",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ kind: 'hot_lead', public_id: $('Verify HMAC').item.json.body.lead.public_id }) }}",
         "options": {}
       },
       "credentials": {
-        "smtp": {
-          "name": "mailpit"
+        "httpHeaderAuth": {
+          "name": "lp-internal"
+        }
+      }
+    },
+    {
+      "id": "c7022c8a-2641-4153-91c8-0c5d08b204c6",
+      "name": "Create call task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/internal/crm/tasks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ public_id: $('Verify HMAC').item.json.body.lead.public_id, kind: 'hot_lead', title: 'Call ' + $('Verify HMAC').item.json.body.lead.name }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "lp-internal"
         }
       }
     }
@@ -211,7 +238,18 @@
       "main": [
         [
           {
-            "node": "Email owner",
+            "node": "Alert owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert owner": {
+      "main": [
+        [
+          {
+            "node": "Create call task",
             "type": "main",
             "index": 0
           }

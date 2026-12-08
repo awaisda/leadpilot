@@ -59,23 +59,25 @@
     {
       "id": "0a1b47c0-2f2b-5baa-bfa7-637ee8ef0ffa",
       "name": "Email backup",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         660,
         0
       ],
       "parameters": {
-        "fromEmail": "leadpilot@localhost",
-        "toEmail": "={{ $json.backup_email || 'owner@localhost' }}",
-        "subject": "=SLA missed: {{ $json.name }}",
-        "emailFormat": "text",
-        "text": "=Hot lead not contacted yet.\nPhone: {{ $json.phone }}\n{{ $json.dashboard_url }}",
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/internal/notify",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ kind: 'sla', public_id: $json.public_id }) }}",
         "options": {}
       },
       "credentials": {
-        "smtp": {
-          "name": "mailpit"
+        "httpHeaderAuth": {
+          "name": "lp-internal"
         }
       }
     },

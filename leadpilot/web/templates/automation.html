@@ -2,12 +2,19 @@
 {% block body %}
 <div class="page-head"><h1>Automation</h1><span class="row"><span class="badge {{ 'leaf' if worker else 'hot' }}">Worker {{ 'online' if worker else 'offline' }}</span><span class="badge {{ 'leaf' if n8n else 'hot' }}">n8n {{ 'online' if n8n else 'offline' }}</span></span></div>
 {% if not n8n %}<p class="alert warn">n8n is not reachable at {{ n8n_url }}. Events wait and retry. In-app notifications still work. Setup: n8n/README.md.</p>{% endif %}
+{% set why = {'ConnectError': 'n8n was not running. It is sent again by itself when n8n is back.', 'HTTP 404': 'n8n is running but workflow W1 is not active. Run: python -m leadpilot n8n-setup', 'HTTP 401': 'The signature secret in n8n differs from .env. Run: python -m leadpilot n8n-setup', 'HTTP 500': 'A step inside the n8n workflow broke. Open the execution in n8n.', 'ReadTimeout': 'n8n took too long to answer.'} %}
+<div class="auto-grid">
+{% for code, name, when, what in (('W1','Hot lead alert','As soon as a lead is scored','Checks the signature, emails the owner about a hot lead and creates a call task.'), ('W2','Late response','Every 10 minutes','A hot lead nobody contacted within the time limit is escalated to the backup address.'), ('W3','Follow-ups','Every 15 minutes','1 day after contact: email to the customer. 4 days after: a call task.'), ('W4','Daily digest','09:00 every day','Yesterday\'s numbers and the top open leads, by email.'), ('W5','Error alert','When W1 to W4 fail','Records the failure here and emails the owner.')) %}
+<div class="card auto-card"><b>{{ code }} · {{ name }}</b><span class="badge">{{ when }}</span><p class="muted">{{ what }}</p></div>
+{% endfor %}
+</div>
+{% if counts.get('failed') %}<form method="post" action="{{ url_for('ui.automation_retry_all') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn">Retry all {{ counts.get('failed') }} failed</button></form>{% endif %}
 <ol class="pipe {{ 'live' if worker and n8n }}">
   <li class="on">Lead arrives</li><li class="{{ 'on' if worker }}">Worker scores it</li><li class="on">Outbox: {{ counts.get('pending', 0) }} waiting</li><li class="{{ 'on' if n8n }}">n8n</li><li class="{{ 'on' if counts.get('delivered') }}">Delivered: {{ counts.get('delivered', 0) }}</li>
 </ol>
 <form class="filters" method="get"><div><label for="status">Status</label><select id="status" name="status"><option value="">All</option>{% for v in ('pending','delivered','failed','rejected') %}<option value="{{ v }}" {% if st==v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select></div><button class="btn">Filter</button></form>
-<div class="table-wrap"><table class="cards"><thead><tr><th>When</th><th>Direction</th><th>Type</th><th>Status</th><th>Attempts</th><th>Error</th><th>Action</th></tr></thead><tbody>
-{% for e in rows %}<tr><td data-label="When">{{ e.created_at|pkt }}</td><td data-label="Direction">{{ e.direction }}</td><td data-label="Type">{{ e.type }}</td><td data-label="Status">{{ e.status }}</td><td data-label="Attempts">{{ e.attempts }}</td><td data-label="Error">{{ e.error or '-' }}</td>
+<div class="table-wrap"><table class="cards"><thead><tr><th>When</th><th>Direction</th><th>Type</th><th>Status</th><th>Attempts</th><th>Note</th><th>Action</th></tr></thead><tbody>
+{% for e in rows %}<tr><td data-label="When">{{ e.created_at|pkt }}</td><td data-label="Direction">{{ e.direction }}</td><td data-label="Type">{{ e.type }}</td><td data-label="Status">{{ e.status }}</td><td data-label="Attempts">{{ e.attempts }}</td><td data-label="Note">{{ why.get(e.error, e.error) or '-' }}</td>
 <td data-label="Action">{% if e.status == 'failed' and e.direction == 'out' %}<form method="post" action="{{ url_for('ui.automation_retry', eid=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn ghost sm">Retry</button></form>{% endif %}</td></tr>
 {% else %}<tr><td colspan="7">No events yet.</td></tr>{% endfor %}
 </tbody></table></div>

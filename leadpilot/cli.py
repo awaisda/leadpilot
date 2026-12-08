@@ -238,24 +238,20 @@ def cmd_up(_a) -> int:
     if os.getenv("START_MAILPIT") == "1" and os.getenv("MAILPIT_PATH") and Path(os.getenv("MAILPIT_PATH", "")).exists():
         specs["mailpit"] = ([os.environ["MAILPIT_PATH"]], env)
     if os.getenv("START_N8N") == "1":
-        n8n = shutil.which("n8n")
-        if n8n:
-            folder = str(Path(os.getenv("N8N_USER_FOLDER", "data/n8n")).resolve())
-            Path(folder).mkdir(parents=True, exist_ok=True)
-            specs["n8n"] = ([n8n], {**env, "N8N_USER_FOLDER": folder, "N8N_HOST": "127.0.0.1", "N8N_PORT": "5678",
-                                    "GENERIC_TIMEZONE": os.getenv("GENERIC_TIMEZONE", "Asia/Karachi"),
-                                    "TZ": os.getenv("TZ", "Asia/Karachi"), "N8N_SECURE_COOKIE": "false",
-                                    "EXECUTIONS_DATA_SAVE_ON_SUCCESS": "none", "EXECUTIONS_DATA_PRUNE": "true",
-                                    "EXECUTIONS_DATA_MAX_AGE": "168"})
+        from . import n8n_setup
+        cmd = n8n_setup.command()
+        if cmd:
+            specs["n8n"] = ([*cmd, "start"], {**n8n_setup.environment(s), "PYTHONUNBUFFERED": "1"})
         else:
-            print("START_N8N=1 but n8n is not on PATH (npm install -g n8n@<2.x>)")
+            print("START_N8N=1 but n8n was not found (npm install n8n@2 in a folder named n8n-local beside the project)")
     try:
         for name, (cmd, e) in specs.items():
-            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=e)
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=e)
             procs[name] = p
             threading.Thread(target=_pump, args=(name, p), daemon=True).start()
         print(f"running: {', '.join(procs)}  (Ctrl+C to stop)  app: {s.base_url}", flush=True)
-        while all(p.poll() is None for p in procs.values()):
+        # n8n may stop without taking the app down: its events wait in the outbox
+        while all(procs[n].poll() is None for n in ("web", "worker")):
             time.sleep(0.5)
         dead = [n for n, p in procs.items() if p.poll() is not None]
         print(f"process exited unexpectedly: {dead}")
@@ -267,6 +263,14 @@ def cmd_up(_a) -> int:
         for p in procs.values():
             _kill_tree(p)
         print("all processes stopped.")
+
+
+def cmd_n8n_setup(_a) -> int:
+    from . import n8n_setup
+    print("Setting up n8n (takes a few minutes; n8n must not be running)...", flush=True)
+    failed = n8n_setup.setup(_settings())
+    print("FAILED: " + ", ".join(failed) if failed else "OK: 5 workflows imported and active. Set START_N8N=1 in .env, then: python -m leadpilot up")
+    return 1 if failed else 0
 
 
 def cmd_test(_a) -> int:
@@ -432,7 +436,7 @@ def main(argv: list[str] | None = None) -> None:
     for n, f in (("train", cmd_train), ("web", cmd_web), ("worker", cmd_worker), ("up", cmd_up), ("test", cmd_test),
                  ("eval-scoring", cmd_eval_scoring), ("check-env", cmd_check_env), ("export-n8n", cmd_export_n8n),
                  ("dataset-stats", cmd_dataset_stats), ("reindex", cmd_reindex), ("backup", cmd_backup),
-                 ("send-test-email", cmd_send_test_email)):
+                 ("send-test-email", cmd_send_test_email), ("n8n-setup", cmd_n8n_setup)):
         sub.add_parser(n).set_defaults(fn=f)
     p = sub.add_parser("train-ml-extractor", help="Train the ML text extractor on the real JSONL dataset")
     p.add_argument("--dataset-dir", dest="dataset_dir", default=None)
